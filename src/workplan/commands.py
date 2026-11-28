@@ -122,20 +122,16 @@ def committed(result: dict) -> str:
 
 
 def render_changelog(log: dict) -> str:
-    def line(e: dict, text: str) -> str:
-        return f"- {text} ({e['workplan_title']}, {e['task']})"
+    sections = log["sections"] if "sections" in log else [log]
+    return "\n".join(ops.changelog_text(s) for s in sections).rstrip("\n")
 
-    out = [f"## {log['heading']} ({log['date']})"]
-    breaking = [line(e, e["breaking"]) for e in log["entries"] if e["breaking"]]
-    groups = [("Breaking", breaking)] + [
-        (name, [line(e, e["title"]) for e in log["entries"] if e["section"] == name])
-        for name in ops.SECTION_ORDER]
-    for name, items in groups:
-        if items:
-            out += ["", f"### {name}", "", *items]
-    if not log["entries"]:
-        out += ["", f"No workplans were merged in {log['from'] or 'the history'}..{log['to']}."]
-    return lines(out)
+
+def render_release(result: dict) -> str:
+    if "section" in result:
+        return result["section"].rstrip("\n")
+    tested = [f"test.command passed: {result['tested']}"] if result.get("tested") else []
+    return lines(tested + [f"committed {result['commit']}", f"tagged {result['tag']}", "",
+                           "next:"] + [f"  {n}" for n in result["next"]])
 
 
 def render_merge(result: dict) -> str:
@@ -212,9 +208,10 @@ def cmd_merge_workplan(ctx, *, workplan: WORKPLAN = None,
                      on_test=running if ctx.interactive else None)
 
 
-@registry.command(help="push the parent branch, then delete the workplan's branches on the "
-                       "remote",
+@registry.command(help="push the parent branch and each tag on HEAD, then delete the "
+                       "workplan's branches on the remote",
                   render=lambda r: lines([f"pushed {r['pushed']}"]
+                                         + [f"pushed tag {t}" for t in r["tags"]]
                                          + [f"deleted {b}" for b in r["deleted"]]),
                   protocol=True)
 def cmd_publish_workplan(ctx, *, workplan: WORKPLAN = None):
@@ -345,7 +342,8 @@ def cmd_reject_patch(ctx, *, task: TASK):
 # ---------------------------------------------------------------------------
 # routing, hooks and the server
 
-@registry.command(help="the changelog from the squash commits between two tags or commits",
+@registry.command(help="the changelog from the squash commits between two tags or commits; "
+                       "--all, a section per tag",
                   render=render_changelog, method="GET", route="/api/changelog")
 def cmd_changelog(ctx, *, start: Annotated[str, Positional("FROM", "a tag or commit; the latest "
                                                            "tag before TO when left out",
@@ -353,8 +351,27 @@ def cmd_changelog(ctx, *, start: Annotated[str, Positional("FROM", "a tag or com
                   end: Annotated[str, Positional("TO", "a tag or commit; HEAD when left out",
                                                  optional=True)] = None,
                   audience: Annotated[str, Flag("keep the tasks for this audience, and those "
-                                                "with none")] = None):
-    return ops.changelog(start, end, audience)
+                                                "with none")] = None,
+                  version: Annotated[str, Flag("head the section VERSION, dated today")] = None,
+                  all: Annotated[bool, Flag("a section per tag, newest first")] = False):
+    if all:
+        if start or end:
+            raise Fail("--all takes no FROM or TO")
+        return ops.changelogs(audience, version)
+    return ops.changelog(start, end, audience, version)
+
+
+@registry.command(help="run test.command, write the changelog section for VERSION into "
+                       "CHANGELOG.md, commit it and tag the commit",
+                  render=render_release, cli_only=True, protocol=True)
+def cmd_release(ctx, *, version: Annotated[str, Positional("VERSION", "the new tag, such as "
+                                                                      "v1.2.0")],
+                show: Annotated[bool, Flag("print the section; write nothing")] = False):
+    def running(command: str) -> None:
+        print(f"running test.command: {command}", file=sys.stderr, flush=True)
+
+    return ops.release(version, ctx.master, ctx.cfg["test"]["command"],
+                       on_test=running if ctx.interactive else None, show=show)
 
 
 @registry.command(help="the next step after a commit",

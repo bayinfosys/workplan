@@ -1,5 +1,6 @@
 """wp changelog: the squash commits between two tags, and their tasks' trailers."""
 
+import datetime
 import json
 import unittest
 
@@ -83,12 +84,36 @@ class Changelog(unittest.TestCase):
         code = ("from workplan.commands import registry; c = registry.get('changelog'); "
                 "print(c.method, c.route, [p.name for p in c.parameters])")
         self.assertEqual(self.repo.py(code).stdout.strip(),
-                         "GET /api/changelog ['start', 'end', 'audience']")
+                         "GET /api/changelog ['start', 'end', 'audience', 'version', 'all']")
+
+    def test_version(self):
+        today = datetime.date.today().isoformat()
+        log = self.log("--version", "v3")
+        self.assertEqual((log["heading"], log["date"], log["from"]), ("v3", today, "v2"))
+        self.assertEqual(self.log("v1", "v2", "--version", "v9")["heading"], "v9")
+        text = self.repo.wp("changelog", "--version", "v3").stdout
+        self.assertTrue(text.startswith(f"## v3 ({today})\n"))
+
+    def test_all(self):
+        data = self.log("--all")
+        self.assertEqual([(s["heading"], s["from"]) for s in data["sections"]],
+                         [("Unreleased", "v2"), ("v2", "v1"), ("v1", None)])
+        self.assertEqual([e["task"] for e in data["sections"][1]["entries"]],
+                         [e["task"] for e in self.log("v1", "v2")["entries"]])
+        self.assertEqual(self.log("--all", "--version", "v3")["sections"][0]["heading"], "v3")
+        text = self.repo.wp("changelog", "--all").stdout
+        self.assertLess(text.index("## Unreleased"), text.index("## v2"))
+        self.assertLess(text.index("## v2"), text.index("## v1"))
+        self.repo.git("tag", "v3")
+        self.assertEqual([s["heading"] for s in self.log("--all")["sections"]], ["v3", "v2", "v1"])
+        result = self.repo.wp("changelog", "--all", "v1", ok=False)
+        self.assertIn("--all takes no FROM or TO", result.stderr)
 
     def test_nothing_is_written(self):
         before = (self.repo.git("for-each-ref"), self.repo.git("rev-parse", "HEAD"),
                   self.repo.git("status", "--porcelain"))
         self.repo.wp("changelog", "v1")
+        self.repo.wp("changelog", "--all", "--version", "v3")
         self.assertEqual(before, (self.repo.git("for-each-ref"), self.repo.git("rev-parse", "HEAD"),
                                   self.repo.git("status", "--porcelain")))
 

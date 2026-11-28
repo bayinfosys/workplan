@@ -5,22 +5,6 @@ heading as a slug. Under it, the first paragraph is the goal, `- `
 lines are the tasks in view, and an optional trailer block, such as
 `Depends: <item>`, ends it. The order of the items carries no meaning.
 
-## Release
-
-A release is one command: the changelog, its commit and its tag, in
-order.
-
-- `wp release VERSION`: the changelog from the latest tag to HEAD,
-  headed VERSION, prepended to CHANGELOG.md; committed as "release
-  VERSION"; that commit tagged VERSION; refuses unless on the parent
-  branch with a clean tree and VERSION unused
-- pushing the tag stays with the maintainer
-- `wp changelog --all`: a section per tag, newest first
-- the release workflow writes the GitHub release notes with
-  `wp changelog`
-- README.md's sequence paragraph names release; PROTOCOL.md gives its
-  by-hand block
-
 ## Provenance
 
 The squash message records who did what, collected from git.

@@ -72,9 +72,9 @@ and `merge` move between the parent branch and a workplan branch.
 
 The commands that complete a step or change a document commit it:
 `init`, `new`, `edit`, `task add`, `task gen`, `task edit`,
-`task drop`, `patch accept` and `merge`. `patch apply` stages a patch
-for review and commits nothing. `publish` is the only command that
-pushes to a branch the remote already has.
+`task drop`, `patch accept`, `merge` and `release`. `patch apply`
+stages a patch for review and commits nothing. `publish` is the only
+command that pushes to a branch the remote already has.
 
 The workplan's commands are verbs on their own: `new`, `list`, `show`,
 `edit` and `merge`; `new` and `merge` are the two that change branches.
@@ -114,7 +114,8 @@ links to its git commands in PROTOCOL.md.
 | [`new NAME [-m GOAL \| --reply FILE]`](PROTOCOL.md#wp-new) | `workplans/<date>-NAME/WORKPLAN.md` from its template, or the whole file given, on a new branch from the parent branch; commit |
 | [`edit [ID]`](PROTOCOL.md#wp-edit) | WORKPLAN.md in the editor; commit |
 | [`merge [ID] [-m MESSAGE] [--show]`](PROTOCOL.md#wp-merge) | run `test.command` and stop if it fails; squash the workplan into the parent branch, with the message from its template; `--show` prints the message |
-| [`publish [ID]`](PROTOCOL.md#wp-publish) | push the parent branch to the remote, then delete the workplan's branches there; stops, deleting nothing, if the push is refused |
+| [`publish [ID]`](PROTOCOL.md#wp-publish) | push the parent branch to the remote, then each tag on its head, then delete the workplan's branches there; stops, doing nothing after it, if a push is refused; after `release`, pushes the branch and the tag |
+| [`release VERSION [--show]`](PROTOCOL.md#wp-release) | run `test.command` and stop if it fails; write the changelog section for VERSION under the title of CHANGELOG.md, commit it as `release VERSION` and tag that commit VERSION; refuses unless the parent branch is checked out with no changes to tracked files, VERSION is a new tag, and a workplan was merged since the latest tag; `--show` prints the section |
 | [`task add TITLE [--depend N] [-m CHANGE]`](PROTOCOL.md#wp-task-add) | the next task's TASK.md and BREAKDOWN.md from their templates, and its line in WORKPLAN.md; the editor opens on TASK.md; commit |
 | `task add --reply FILE` | the new tasks in a `task gen` reply from a chat; `-` reads standard input; commit |
 | [`task gen [ID] [--prompt]`](PROTOCOL.md#wp-task-gen) | the agent writes each new task's TASK.md and BREAKDOWN.md; they are listed in WORKPLAN.md and committed with it; `--prompt` prints the prompt for a chat |
@@ -137,7 +138,7 @@ in the protocol.
 | `task list [ID]`, `status [ID]` | each task's state; a workplan held only on another branch shows its committed states |
 | `task show NNNN` | the task's state and TASK.md |
 | `patch show NNNN` | the task, its state, COMMIT_MSG, its dependencies and their states, the files changed; then the staged change if applied, else output.patch |
-| `changelog [FROM] [TO] [--audience NAME]` | the changelog in Markdown, from the squash commits between two tags or commits and their tasks' trailers; writes nothing |
+| `changelog [FROM] [TO] [--audience NAME] [--version VERSION] [--all]` | the changelog in Markdown, from the squash commits between two tags or commits and their tasks' trailers; `--version` heads it VERSION, dated today; `--all` gives a section per tag, newest first; writes nothing |
 | `route [REV] [--dispatch]` | the next step after a commit |
 | `install` | post-commit and post-merge hooks that run `route --dispatch` |
 | `serve [--port N]` | the board in a local web page, on 127.0.0.1 |
@@ -183,7 +184,14 @@ changes first, then Added, Fixed, Changed and Other.
 wp changelog                     # the latest tag to HEAD
 wp changelog v0.1.0 v0.2.0       # between two tags or commits
 wp changelog --audience users    # leave out developers and internal
+wp changelog --version v0.4.0    # headed v0.4.0, dated today, before the tag exists
+wp changelog --all               # a section per tag, newest first
 ```
+
+A section is headed by `--version`, else by a tag at TO, else
+"Unreleased". `--all` takes the tags in version order, each section
+from the tag before it, with the section since the latest tag first
+when a workplan was merged since.
 
 It reads git and writes nothing; its output can go into CHANGELOG.md
 or a release. The squash commits in the range with a Workplan trailer
@@ -409,23 +417,26 @@ python -m unittest discover -s tests
 ```
 
 workplans/config.toml sets this as `test.command`, so `wp merge` runs
-it, quietly, before squashing a workplan into master.
+it, quietly, before squashing a workplan into master, and `wp release`
+before a release.
 
 The tests build temporary repositories, compare each command with its
 by-hand git sequence, rehearse two clones sharing one origin, and
 run the `none` agent and the classifier against a local fake endpoint.
 
 The version comes from git tags through setuptools-scm. A release is a
-`vX.Y.Z` tag on master:
+`vX.Y.Z` tag on master, on the commit that adds its changelog section:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+wp release v0.4.0 --show         # the section it will write
+wp release v0.4.0                # test.command, CHANGELOG.md, commit, tag
+wp publish                       # push master, then the tag
 ```
 
 `.github/workflows/release.yaml` builds the package on every push to
-master; on a tag it publishes the package to PyPI and creates the
-GitHub release. It runs in the `release` environment and needs the
+master; on a `v*` tag it publishes the package to PyPI and creates the
+GitHub release, with the tag's changelog section, from `wp changelog`,
+as its notes. It runs in the `release` environment and needs the
 repository secret `PYPI_API_TOKEN`.
 
 ## Removing workplan

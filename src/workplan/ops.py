@@ -539,35 +539,46 @@ def merge(arg: str | None, master: str, edit: bool = True, message: str | None =
 
 
 def publish(arg: str | None, parent: str, remote: str) -> dict:
-    """Push the parent branch, then delete the workplan's branches on the
-    remote, in that order. When the push fails, nothing is deleted."""
+    """Push the parent branch, then each tag on HEAD, then delete the
+    workplan's branches on the remote, in that order. The workplan is
+    the one named, else the one in HEAD's Workplan trailer; a HEAD with
+    a tag and no trailer, such as a release commit, has none, and no
+    branches are deleted. When a push fails, nothing after it is done."""
     if git.branch() != parent:
         raise Fail(f"publish runs with {parent} checked out")
-    if arg is None:
-        path = git.run("log", "-1", "--format=%(trailers:key=Workplan,valueonly)", "HEAD")
-        if not path:
-            raise Fail(f"HEAD has no Workplan trailer; name the workplan to publish")
-        arg = Path(path.splitlines()[0]).parent.name
+    tags = sorted(git.run("tag", "--points-at", "HEAD").splitlines())
     wid = arg
-    if not plans.ID.fullmatch(wid):
-        raise Fail(f"{wid} is not a workplan id")
-    trailer = f"Workplan: {plans.ROOT}/{wid}/WORKPLAN.md"
-    if not git.run("log", parent, "-F", f"--grep={trailer}", "--format=%h", "-n", "1"):
-        raise Fail(f"{wid} is not merged into {parent}; run workplan merge first")
-    branch = f"workplan/{wid}/definition"
-    if git.ref_exists(f"refs/heads/{branch}"):
-        raise Fail(f"{branch} still exists here; run workplan merge first")
+    if wid is None:
+        path = git.run("log", "-1", "--format=%(trailers:key=Workplan,valueonly)", "HEAD")
+        if path:
+            wid = Path(path.splitlines()[0]).parent.name
+        elif not tags:
+            raise Fail("HEAD has no Workplan trailer and no tag; name the workplan to publish")
+    if wid is not None:
+        if not plans.ID.fullmatch(wid):
+            raise Fail(f"{wid} is not a workplan id")
+        trailer = f"Workplan: {plans.ROOT}/{wid}/WORKPLAN.md"
+        if not git.run("log", parent, "-F", f"--grep={trailer}", "--format=%h", "-n", "1"):
+            raise Fail(f"{wid} is not merged into {parent}; run workplan merge first")
+        branch = f"workplan/{wid}/definition"
+        if git.ref_exists(f"refs/heads/{branch}"):
+            raise Fail(f"{branch} still exists here; run workplan merge first")
     if not git.ok("remote", "get-url", remote):
         raise Fail(f"no remote {remote}")
     git.run("push", "-q", remote, parent)
-    heads = git.run("ls-remote", "--heads", remote, f"refs/heads/workplan/{wid}/*")
-    deleted = [line.split("refs/heads/", 1)[1] for line in heads.splitlines() if line]
-    if deleted:
-        git.run("push", "-q", remote, "--delete", *deleted)
-    return {"workplan": wid, "pushed": f"{parent} to {remote}", "deleted": deleted}
+    if tags:
+        git.run("push", "-q", remote, *(f"refs/tags/{t}" for t in tags))
+    deleted = []
+    if wid is not None:
+        heads = git.run("ls-remote", "--heads", remote, f"refs/heads/workplan/{wid}/*")
+        deleted = [line.split("refs/heads/", 1)[1] for line in heads.splitlines() if line]
+        if deleted:
+            git.run("push", "-q", remote, "--delete", *deleted)
+    return {"workplan": wid, "pushed": f"{parent} to {remote}", "tags": tags,
+            "deleted": deleted}
 
 
-def run_tests(command: str, branch: str) -> None:
+def run_tests(command: str, branch: str, stopped: str = "nothing merged") -> None:
     """Run test.command in the working tree with the branch checked out;
     fail with the end of its output when it fails."""
     if git.branch() != branch:
@@ -576,7 +587,67 @@ def run_tests(command: str, branch: str) -> None:
     if result.returncode != 0:
         output = (result.stdout + result.stderr).strip()
         raise Fail(f"test.command failed (exit {result.returncode}): {command}\n"
-                   f"{output[-3000:]}\nnothing merged")
+                   f"{output[-3000:]}\n{stopped}")
+
+
+CHANGELOG = Path("CHANGELOG.md")
+
+
+def release(version: str, parent: str, test_command: str = "",
+            on_test: Callable[[str], None] | None = None, show: bool = False) -> dict:
+    """Write the changelog section for version under the title of
+    CHANGELOG.md, commit it as "release <version>", and tag that commit
+    version, in that order. The parent branch must be checked out with
+    no changes to tracked files, version must be a new tag name, a
+    workplan must have been merged since the latest tag, and the test
+    command, when set, must pass. With show, the section is returned and
+    nothing is written."""
+    if not git.ok("check-ref-format", f"refs/tags/{version}"):
+        raise Fail(f"{version} is not a valid tag name")
+    if git.ref_exists(f"refs/tags/{version}"):
+        raise Fail(f"tag {version} exists")
+    latest = subprocess.run(["git", "describe", "--tags", "--abbrev=0", "HEAD"],
+                            capture_output=True, text=True).stdout.strip() or None
+    log = changelog(latest, "HEAD", None, version)
+    if not log["workplans"]:
+        raise Fail(f"nothing to release: no workplan merged in "
+                   f"{log['from'] or 'the history'}..HEAD")
+    section = changelog_text(log)
+    if show:
+        return {"section": section}
+    if git.branch() != parent:
+        raise Fail(f"release runs with {parent} checked out")
+    if git.run("status", "--porcelain", "--untracked-files=no"):
+        raise Fail("tracked files have changes; commit or stash them first")
+    if test_command:
+        if on_test:
+            on_test(test_command)
+        run_tests(test_command, parent, "nothing released")
+
+    if CHANGELOG.is_file():
+        text = CHANGELOG.read_text()
+        first, _, rest = text.partition("\n")
+        if first.startswith("# "):
+            rest = rest.lstrip("\n")
+            text = f"{first}\n\n{section}" + (f"\n{rest}" if rest else "")
+        else:
+            text = f"# Changelog\n\n{section}\n{text}"
+    else:
+        text = f"# Changelog\n\n{section}"
+    CHANGELOG.write_text(text)
+    commit = commit_paths([str(CHANGELOG)], f"release {version}")
+    try:
+        git.run("tag", version)
+    except Fail as e:
+        raise Fail(f"committed {commit}; tagging it {version} failed, and nothing is "
+                   f"undone: {e}") from None
+    return {
+        "version": version,
+        "commit": commit,
+        "tag": version,
+        "tested": test_command or None,
+        "next": ["workplan publish"],
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -606,10 +677,12 @@ SECTION_ORDER = ("Added", "Fixed", "Changed", "Other")
 
 
 def changelog(start: str | None = None, end: str | None = None,
-              audience: str | None = None) -> dict:
+              audience: str | None = None, version: str | None = None) -> dict:
     """The changelog between two tags or commits, read from git alone:
     the squash commits with a Workplan trailer in start..end, and the
-    trailer blocks of their tasks at end. Nothing is written."""
+    trailer blocks of their tasks at end. The section is headed by
+    version, dated today, else by a tag at end, else "Unreleased".
+    Nothing is written."""
     end = end or "HEAD"
     end_sha = git.run("rev-parse", "--verify", f"{end}^{{commit}}")
     if start is None and git.ok("rev-parse", "--verify", f"{end_sha}^"):
@@ -650,9 +723,45 @@ def changelog(start: str | None = None, end: str | None = None,
                 "breaking": keys.get("breaking"),
             })
     return {
-        "heading": tags[0] if tags else "Unreleased",
-        "date": git.run("log", "-1", "--format=%cs", end_sha),
+        "heading": version or (tags[0] if tags else "Unreleased"),
+        "date": (datetime.date.today().isoformat() if version
+                 else git.run("log", "-1", "--format=%cs", end_sha)),
         "from": start, "to": end,
         "workplans": workplans,
         "entries": entries,
     }
+
+
+def changelogs(audience: str | None = None, version: str | None = None) -> dict:
+    """A section per tag, newest first in version order, each from the
+    tag before it in that order; first, the section from the latest tag
+    to HEAD, headed by version or "Unreleased", when HEAD has no tag and
+    a workplan was merged since."""
+    tags = git.run("tag", "--sort=-v:refname").splitlines()
+    sections = []
+    if not git.run("tag", "--points-at", "HEAD"):
+        head = changelog(tags[0] if tags else None, "HEAD", audience, version)
+        if head["workplans"]:
+            sections.append(head)
+    for i, tag in enumerate(tags):
+        sections.append(changelog(tags[i + 1] if i + 1 < len(tags) else None, tag, audience))
+    return {"sections": sections}
+
+
+def changelog_text(log: dict) -> str:
+    """A changelog section in Markdown: breaking changes first, then
+    Added, Fixed, Changed and Other."""
+    def line(e: dict, text: str) -> str:
+        return f"- {text} ({e['workplan_title']}, {e['task']})"
+
+    out = [f"## {log['heading']} ({log['date']})"]
+    breaking = [line(e, e["breaking"]) for e in log["entries"] if e["breaking"]]
+    groups = [("Breaking", breaking)] + [
+        (name, [line(e, e["title"]) for e in log["entries"] if e["section"] == name])
+        for name in SECTION_ORDER]
+    for name, items in groups:
+        if items:
+            out += ["", f"### {name}", "", *items]
+    if not log["entries"]:
+        out += ["", f"No workplans were merged in {log['from'] or 'the history'}..{log['to']}."]
+    return "\n".join(out) + "\n"

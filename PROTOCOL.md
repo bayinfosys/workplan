@@ -261,12 +261,15 @@ Text in angle brackets in a template is for the author to replace.
 4. Review the workplan as a whole (section 10).
 5. Squash-merge to the parent branch (section 9), then publish: push
    the parent branch and delete the workplan's branches on the remote.
+6. When a release is due: write the changelog section for the new
+   version into CHANGELOG.md, commit it on the parent branch and tag
+   that commit; then publish: push the parent branch and the tag.
 
 The maintainer authors every commit, through the commands or by hand;
 agents write files and do not commit.
 
-The project's tests run before the squash merge, and the maintainer
-may run them at any step before. Each accepted task leaves them
+The project's tests run before the squash merge and before a release,
+and the maintainer may run them at any step before. Each accepted task leaves them
 passing.
 
 ## 6. The patch loop
@@ -489,16 +492,41 @@ git branch     -D $b
 
 ## wp publish
 
-Push the parent branch, then delete the workplan's branches on the
-remote. This is the only command which pushes to a pre-existing remote
-branch. It may fail: when the remote's parent branch has moved on, the
-push is refused, and nothing is deleted.
+Push the parent branch, then each tag on its head, then delete the
+workplan's branches on the remote. This is the only command which
+pushes to a pre-existing remote branch. It may fail: when the remote's
+parent branch has moved on, the push is refused, and nothing after it
+is done. The workplan is the one named, else the one in the head's
+Workplan trailer; after `wp release` the head has a tag and no
+trailer, and no branches are deleted.
 
 ```bash
 # with $parent checked out, the merge on it, and $b deleted
 git push       $remote $parent                    # stop here if refused
+git tag        --points-at HEAD                   # each tag $v on the head
+git push       $remote refs/tags/$v               # stop here if refused
 git ls-remote  --heads $remote "refs/heads/workplan/$w/*"
 git push       $remote --delete workplan/$w/definition   # and each workplan/$w/task/*
+```
+
+## wp release
+
+Write the changelog section for a new version into CHANGELOG.md,
+commit it and tag that commit, with the parent branch checked out, no
+changes to tracked files, and at least one workplan merged since the
+latest tag. The section is the one `wp changelog --version $v` prints:
+the squash commits with a Workplan trailer since the latest tag, and
+their tasks' trailer blocks (README.md, Changelog). The tests run
+first. Nothing is pushed; `wp publish` does that.
+
+```bash
+# with $parent checked out; $v the version, such as v1.2.0
+git check-ref-format "refs/tags/$v"               # stop if it is not a tag name
+git rev-parse  -q --verify "refs/tags/$v"         # stop if the tag exists
+<the project's test command>                      # stop if it fails
+$EDITOR        CHANGELOG.md                       # under the title: "## $v (<date>)" and the section
+git commit     -m "release $v" -- CHANGELOG.md
+git tag        $v
 ```
 
 ## wp task add
