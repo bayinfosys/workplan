@@ -39,6 +39,9 @@ README.md.
 | state | where a task stands, read from its files and the git history |
 | parent branch | the branch workplans start from and merge into: master, main or another |
 
+"master", in this document and in the `workplan` command's help and
+prompts, refers to the parent branch of the workplan branch.
+
 ## 1. Repository layout
 
 ```
@@ -47,7 +50,7 @@ tests/                  your test code
 workplans/              the workplan state
   README.md             points here
   PRINCIPLES.md         principles for the project
-  BACKLOG.md            candidate workplans, in order of priority
+  BACKLOG.md            candidate workplans
   templates/            optional overrides of the templates
   <id>/                 one workplan
     WORKPLAN.md         the goal, context, decisions and tasks
@@ -88,22 +91,45 @@ Each document starts from a template (section 4).
 
 ### BACKLOG.md
 
-The work not yet started. Each `## ` heading is an item: a candidate
-workplan, named by its heading, with free text under it on what it is
-for and the tasks already in view. The order of the headings is the
-order of priority.
+The work not yet started, as items. Each `## ` heading is an item, a
+candidate workplan; its name is the heading as a slug, lower-case
+words joined by `-`, as a workplan name is: "Item commands" is
+`item-commands`. Under the heading:
+
+- the first paragraph is the goal of the workplan the item would
+  become
+- `- ` lines are the tasks already in view
+- an optional trailer block ends the item, one `Key: value` line
+  each; `Depends` names other items by name
+
+An item is the text from its heading to the next. The order of the
+items carries no meaning.
 
 ```markdown
 # Backlog
 
-## Item commands
+## One package
 
-Items as the fourth noun: an item becomes a workplan, a workplan
-becomes tasks, a task becomes a patch.
+The project installs as one import package and one command.
 
-## Animation
+- move the packages under one root package
+- name each module by its path under that package
 
-Render examples/demo.tape for the README.
+## Plugin loading
+
+Plugins are found through entry points, with no import list to edit.
+
+- read the entry point group at startup
+- a test plugin in the test suite
+
+Depends: one-package
+```
+
+By hand, an item's trailers:
+
+```bash
+awk '/^## Plugin loading$/{f=1; next} /^## /{f=0} f' workplans/BACKLOG.md |
+  git interpret-trailers --parse
 ```
 
 An item chosen for work becomes a workplan, and leaves BACKLOG.md in

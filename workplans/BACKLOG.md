@@ -1,26 +1,29 @@
 # Backlog
 
-Each item is a candidate workplan: a heading, then what it is for and
-the tasks already in view. Items are in order of priority. An item
-chosen for work becomes a workplan, and leaves this file in that
-workplan's first commit.
+Each `## ` heading is an item: a candidate workplan, named by its
+heading as a slug. Under it, the first paragraph is the goal, `- `
+lines are the tasks in view, and an optional trailer block, such as
+`Depends: <item>`, ends it. The order of the items carries no meaning.
 
 ## Release
 
-Changelog, commit and tag, in order.
+A release is one command: the changelog, its commit and its tag, in
+order.
 
-- release VERSION: changelog from the latest tag to HEAD, headed
-  VERSION, prepended to CHANGELOG.md; committed as "release VERSION";
-  that commit tagged VERSION; refuses unless on master with a clean
-  tree and VERSION unused
+- `wp release VERSION`: the changelog from the latest tag to HEAD,
+  headed VERSION, prepended to CHANGELOG.md; committed as "release
+  VERSION"; that commit tagged VERSION; refuses unless on the parent
+  branch with a clean tree and VERSION unused
 - pushing the tag stays with the maintainer
-- changelog --all: a section per tag, newest first
-- the release workflow writes the GitHub release notes with changelog
-- README's sequence paragraph names release; SPEC by-hand block
+- `wp changelog --all`: a section per tag, newest first
+- the release workflow writes the GitHub release notes with
+  `wp changelog`
+- README.md's sequence paragraph names release; PROTOCOL.md gives its
+  by-hand block
 
 ## Provenance
 
-Who did what, collected into the squash message from git.
+The squash message records who did what, collected from git.
 
 - Co-authored-by from the task commits' authors
 - Suggested-by from the author of the `<id> workplan` commit
@@ -32,58 +35,60 @@ Who did what, collected into the squash message from git.
 
 ## Item commands
 
-Items as the fourth noun: an item on the backlog becomes a workplan, a
-workplan becomes tasks, a task becomes a patch. Written in the noun
-and verb form of 2026-11-25-command-groups.
+An item on the backlog becomes a workplan, as a workplan becomes tasks
+and a task becomes a patch; the commands read items and start a
+workplan from one.
 
-- item list, item show, item add, item edit and item drop over the
-  `## ` headings of BACKLOG.md; an item's name is its heading as a
-  slug, "Item commands" as item-commands
-- item add, item edit and item drop commit BACKLOG.md, as the other
-  commands commit what they change
-- they edit BACKLOG.md on the checked-out branch, and no other
-- new --item NAME fills the WORKPLAN.md template from the
-  item, names the workplan after it, and removes the item from
-  BACKLOG.md in the workplan's first commit
+- `wp item list` and `wp item show NAME` over the `## ` headings of
+  BACKLOG.md, with `--json` for the board and the site
+- `wp new --item NAME` fills WORKPLAN.md from the item, names the
+  workplan after it, and removes the item from BACKLOG.md in the
+  workplan's first commit; it combines with `-m`, `--reply` and
+  `--gen`
+- items are added, edited and removed by hand: one edit to BACKLOG.md
+  and one commit each
 - a Backlog column on the board: a card per item, opening its text,
   with Start
-- README and SPEC describe the chain from item to patch
+- README.md and PROTOCOL.md describe the chain from item to patch
 
-## gen-workplan
+## Gen workplan
 
-The agent expands an item into WORKPLAN.md, as gen-task expands a
-workplan into tasks: goal, context, findings and decisions, from the
-item and the current state of the project.
+The agent writes WORKPLAN.md, as `task gen` writes the tasks: goal,
+context, findings and decisions, from the goal or the item and the
+current state of the project.
 
-- gen NAME, a top-level verb as new is, with --prompt for a chat,
-  and its route
-- the item leaves BACKLOG.md in the workplan's first commit, as with
-  new --item
-- a Start with the agent button beside Start in the Backlog view
+- `wp new NAME --gen`: a fourth source for WORKPLAN.md beside the
+  editor, `-m` and `--reply`; `--prompt` prints the prompt for a chat
+- with `--item NAME`, the item is the starting point, and it leaves
+  BACKLOG.md in the workplan's first commit
+- its route
+- a Start with the agent button beside Start in the Backlog column
 
-## gen-prompts
+Depends: gen-prompts
 
-The three gen- commands work at three scopes, and each needs its own
-prompt, context and permissions.
+## Gen prompts
 
-- gen-workplan: the whole project (README, SPEC, PRINCIPLES.md, the
-  item, recent history, past workplans, the code); explores and writes
-  WORKPLAN.md; read-only
-- gen-task: WORKPLAN.md and the files it names; writes task files;
+The agent works at three scopes, and each needs its own prompt,
+context and permissions.
+
+- `new --gen`: the whole project (README.md, PROTOCOL.md,
+  PRINCIPLES.md, the item, recent history, past workplans, the code);
+  explores and writes WORKPLAN.md; read-only
+- `task gen`: WORKPLAN.md and the files it names; writes task files;
   read-only
-- gen-patch: one task and its files; edits, builds, runs the tests and
-  repeats; write and shell
+- `patch gen`: one task and its files; edits, builds, runs the tests
+  and repeats; write and shell
 - the context each prompt is built from, gathered in steps a reader
   can follow
 - the claude-code and codex presets get read-only permissions for
-  gen-workplan and gen-task, and write and shell for gen-patch
+  `new --gen` and `task gen`, and write and shell for `patch gen`
 
-## prompt-log
+## Prompt log
 
-Each gen- run, by agent or by --prompt, writes its rendered prompt,
+Each agent run, by agent or by `--prompt`, writes its rendered prompt,
 its context and the agent's reply to workplans/logs/, for debugging.
 
-- one file per run: <time>-<action>-<target>.md
+- one file per run: `<time>-<action>-<target>.md`
 - `logs` joins `templates` as a name no workplan may take: a list of
   reserved names in plans.py
 - whether the logs are ignored by git
@@ -96,41 +101,61 @@ workplan, its tasks, a task's patch.
 - WORKPLAN.md on the left, rendered, edited in place
 - the tasks as cards beside it, two per screen, scrolling: title,
   state, effects, trailers; uncommitted changes marked
-- a card opens its patch on the right: the diff, the files changed, and
-  Accept, Reject and Drop beside it
+- a card opens its patch on the right: the diff, the files changed,
+  and Accept, Reject and Drop beside it
 - the board becomes a secondary view, or goes
 
 ## Workplan order
 
-Several workplans can share a date, and the date says nothing about the
-order they reached master. Master's history holds that order: one
-squash commit per workplan, with its Workplan trailer. list-workplan
-and the page could list workplans in that order.
+Workplans are listed in the order they reached the parent branch. Its
+history holds that order, one squash commit per workplan with its
+Workplan trailer; the date in an id does not, as several workplans can
+share a date.
 
-## Real agents
+- `wp list` and the page list workplans in that order
 
-Try the claude-code and codex presets on a real repository, and the
-none agent against marigold and a hosted endpoint. Record what each
-needs in README.md.
+## Self-hosted loop
 
-## Internal agent
+An AI-assisted code loop with no hosted model: workplan's agents
+against marigold, a self-hosted model layer.
 
-A tool loop over chat completions: read, list, grep, edit and an
-allowlisted command, with every path confined to the worktree.
+- the internal agent: a tool loop over chat completions, with read,
+  list, grep, edit and an allowlisted command, every path confined to
+  the worktree
+- the none agent and the internal agent against marigold and a
+  hosted endpoint
+- the claude-code and codex presets on a real repository
+- what each needs, recorded in README.md
+
+## Examples
+
+A demo repository and a script run one workplan from `wp new` to
+`wp publish` with a scripted agent, against a local bare remote.
+
+- the script and its repository under examples/
+- the test suite runs the script
 
 ## Animation
 
-Render examples/demo.tape with VHS for the README and the website.
+A recording of the examples run, for README.md and the site.
+
+- the run recorded with VHS from a tape file beside the script
+- the recording linked from README.md
+
+Depends: examples
 
 ## Hosted board
 
-- a GitHub Action builds the board from `status --json` and publishes
-  it to Pages
+The board is published from the repository, and work on it goes back
+through pull requests.
+
+- a GitHub Action builds the board from `wp status --json` and
+  publishes it to Pages
 - writes from the hosted board go through pull requests to
   `workplan/<id>/task/<nnnn>`, with a fine-grained token, then OAuth
   through a token-exchange proxy
-- the agent in GitHub Actions: a read-only job returns its result as an
-  artefact, and a separate job opens the pull request
+- the agent in GitHub Actions: a read-only job returns its result as
+  an artefact, and a separate job opens the pull request
 
 ## Unwind
 
@@ -140,9 +165,24 @@ test.command, and send the failure to the task after it.
 - test each task commit, newest first, in a worktree; reset to the
   last that passes, with --keep
 - the failure goes into the next task's NOTES.md; its patch is
-  dropped, so patch gen writes it again with the notes in its prompt;
-  the later tasks are accepted again from their saved patches
+  dropped, so `patch gen` writes it again with the notes in its
+  prompt; the later tasks are accepted again from their saved patches
 - refuse when document commits follow the last passing commit
 - the route sends a NOTES.md change to patch-gen, for full auto
-- the by-hand steps in SPEC; a how-to with a demo workplan of eight
-  tasks and a regression in the fifth
+- the by-hand steps in PROTOCOL.md; a how-to with a demo workplan of
+  eight tasks and a regression in the fifth
+
+## Current workplan
+
+Off a workplan branch, a command that writes acts on a workplan named
+by id, and never on a guess.
+
+- commands that write need an explicit id off a workplan branch
+- commands that read keep the fallback to the newest dated workplan
+- README.md's Commands says so
+
+## Program name
+
+The help names the command as it was run.
+
+- `--help` and the usage line print `wp` or `workplan`, as typed

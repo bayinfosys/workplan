@@ -3,6 +3,10 @@
 Plan and record development work in git, for agent-driven and
 AI-assisted development.
 
+[Site](https://workplan.bayis.co.uk) |
+[PyPI](https://pypi.org/project/workplan/) |
+[GitHub](https://github.com/bayinfosys/workplan)
+
 A workplan breaks one goal into tasks. Each task is one commit; the
 workplan reaches the parent branch, master or main, as one squash
 commit listing every task. The
@@ -39,9 +43,8 @@ pipx install workplan
 Python 3.11 or later and git. No other dependencies. It runs on
 Linux; the hooks and dispatch.sh need a POSIX shell.
 
-`wp` is installed as a short name for `workplan`. WP-CLI, the WordPress
-command line, also installs `wp`; where both are installed, use
-`workplan`.
+The command is `wp`; `workplan` is its full name, for use where
+WP-CLI, the WordPress command line, also installs `wp`.
 
 ## Getting started
 
@@ -49,6 +52,23 @@ command line, also installs `wp`; where both are installed, use
 a first workplan without an agent, then with one.
 
 ## Commands
+
+`wp` works on the current workplan, its tasks and its patches, as git
+works on the checked-out branch. The checked-out branch names the
+current workplan: `workplan/<id>/definition` and
+`workplan/<id>/task/<nnnn>` both name `<id>`. Switching branch is
+switching workplan, one git command, so there is no `wp switch`; for a
+workplan held only on the remote, git creates the tracking branch:
+
+```bash
+wp list                                   # the workplans, and the branch holding each
+git switch workplan/<id>/definition       # that workplan becomes current
+```
+
+Off a workplan branch, the current workplan is the newest dated
+workplan by id, else the only workplan; otherwise a command needs the
+id. `list`, `changelog` and `serve` read across every workplan; `new`
+and `merge` move between the parent branch and a workplan branch.
 
 The commands that complete a step or change a document commit it:
 `init`, `new`, `edit`, `task add`, `task gen`, `task edit`,
@@ -63,6 +83,9 @@ Tasks and patches take a noun, then a verb: `task add`, `patch show`.
 agent producing it; `edit` changes a document; `apply`, `accept`,
 `reject` and `merge` are the protocol's steps. `status` is a second
 name for `task list`.
+
+"master", in these documents and in the command's help and prompts,
+refers to the parent branch of the workplan branch.
 
 To write tasks yourself in place of `task gen`, use
 `task add "Say goodbye" --depend 0000` for each.
@@ -80,8 +103,7 @@ branch and with nothing else that is staged: `new` as `<id> workplan`,
 `<id> define tasks`, and `edit` and `task edit` as
 `<id> edit <document>`. An edit that changes nothing commits nothing.
 
-Every command also runs as `wp`: `wp new greeting`, `wp task add`,
-`wp patch show 0000`.
+Every command also runs under its full name, `workplan`.
 
 Protocol commands change the repository in the protocol's terms; each
 links to its git commands in PROTOCOL.md.
@@ -130,10 +152,10 @@ prints the prompt the `none` agent would send, with the files it
 names; paste it into a chat, and paste the reply back:
 
 ```bash
-workplan task gen --prompt          # paste into a chat
-workplan task add --reply reply.txt # its new tasks; - reads standard input
-workplan patch gen 0000 --prompt
-workplan patch add 0000 reply.txt   # its diff and commit message line
+wp task gen --prompt          # paste into a chat
+wp task add --reply reply.txt # its new tasks; - reads standard input
+wp patch gen 0000 --prompt
+wp patch add 0000 reply.txt   # its diff and commit message line
 ```
 
 `patch add` applies the reply's diff to the head of the workplan's
@@ -153,14 +175,14 @@ Audience: users
 Breaking: wp add-task is now wp task add
 ```
 
-`workplan changelog` reads the squash commits since the latest tag,
+`wp changelog` reads the squash commits since the latest tag,
 and each of their tasks' trailers, and prints a changelog: breaking
 changes first, then Added, Fixed, Changed and Other.
 
 ```bash
-workplan changelog                     # the latest tag to HEAD
-workplan changelog v0.1.0 v0.2.0       # between two tags or commits
-workplan changelog --audience users    # leave out developers and internal
+wp changelog                     # the latest tag to HEAD
+wp changelog v0.1.0 v0.2.0       # between two tags or commits
+wp changelog --audience users    # leave out developers and internal
 ```
 
 It reads git and writes nothing; its output can go into CHANGELOG.md
@@ -181,7 +203,7 @@ git log --reverse --format='%(trailers:key=Workplan,valueonly)' $from..$to |
 
 ## Configuration
 
-`workplans/config.toml`; `workplan init` writes it with every key, and
+`workplans/config.toml`; `wp init` writes it with every key, and
 writes `workplans/dispatch.sh` for `route.dispatch`.
 Environment variables override it, and API keys come from the
 environment only.
@@ -288,7 +310,7 @@ model = "<model name>"
 
 ## Routing
 
-`workplan route` reads a commit and prints the next step: `complete`,
+`wp route` reads a commit and prints the next step: `complete`,
 `review`, `patch-gen`, `task-gen` or `none`, with its targets.
 The rules take the first action in this table that has targets:
 
@@ -310,20 +332,20 @@ and an answer that is not an action with targets falls back to the
 rules. stderr shows both choices:
 
 ```
-$ workplan route
+$ wp route
 route: llm chose patch-gen; the rules chose patch-gen
 patch-gen 2026-11-24-greeting/0000
 ```
 
-`workplan install` adds hooks that run `workplan route --dispatch` in
-the background after each commit. `--dispatch` runs `route.dispatch`
-with the action and its targets. `workplan init` writes a dispatch
-script, `workplans/dispatch.sh`: for `task-gen` it runs
-`workplan task gen`, for `patch-gen` it runs `workplan patch gen` for
-each target in parallel, and on `review` it produces each stale patch
-again. Set
-`route.dispatch = "workplans/dispatch.sh"` and run `workplan install`
-for full auto.
+`wp install` adds hooks that run `route --dispatch` in the background
+after each commit. `--dispatch` runs `route.dispatch` with the action
+and its targets. `wp init` writes a dispatch script,
+`workplans/dispatch.sh`: for `task-gen` it runs `task gen`, for
+`patch-gen` it runs `patch gen` for each target in parallel, and on
+`review` it produces each stale patch again. The hooks and the script
+call the command by its full name, `workplan`. Set
+`route.dispatch = "workplans/dispatch.sh"` and run `wp install` for
+full auto.
 The hooks clear the variables git sets for hooks, such as
 `GIT_INDEX_FILE`, so that the commands a dispatch script runs work in
 their own worktrees.
@@ -331,7 +353,7 @@ their own worktrees.
 ## Serve
 
 ```bash
-workplan serve                     # http://127.0.0.1:8765/?token=...
+wp serve                     # http://127.0.0.1:8765/?token=...
 ```
 
 `serve` starts a web server on 127.0.0.1 and prints its address, with
@@ -409,7 +431,7 @@ repository secret `PYPI_API_TOKEN`.
 ## Removing workplan
 
 ```bash
-rm .git/hooks/post-commit .git/hooks/post-merge   # if workplan install wrote them
+rm .git/hooks/post-commit .git/hooks/post-merge   # if wp install wrote them
 $EDITOR .gitignore                                # remove the two workplans/ lines
 git rm -r workplans && git commit -m "remove workplans"
 pipx uninstall workplan

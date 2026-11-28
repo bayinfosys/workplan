@@ -21,8 +21,9 @@ Every task and every review holds to these.
 - operations return data; the CLI and the web server format it
 - a command that changes a document commits it
 - commands write to the checked-out branch only; new, which
-  starts a workplan's branch, and merge, which squashes it
-  into master, are the commands that change branches
+  starts a workplan's branch, and merge, which squashes it into the
+  parent branch, are the commands that change branches; publish is
+  the command that pushes
 - documentation changes with the code, in the same task
 - the project has a test suite before a workplan starts; each accepted
   task leaves it passing, and tasks may add to it

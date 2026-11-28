@@ -6,9 +6,9 @@
 pipx install workplan
 ```
 
-Python 3.11 or later and git, on Linux. `wp` is installed as a short
-name for `workplan`; where WP-CLI's `wp` is also installed, use
-`workplan`.
+Python 3.11 or later and git, on Linux. The command is `wp`;
+`workplan` is its full name, for use where WP-CLI's `wp` is also
+installed.
 
 ## Try it on this repository
 
