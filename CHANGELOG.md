@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.1 (2026-11-28)
+
+### Changed
+
+- GETTING_STARTED.md, and README.md as overview and reference (docs, 2026-11-27-docs/0000)
+- A Code section in PRINCIPLES.md, for agents (docs, 2026-11-27-docs/0001)
+- The Review page in the backlog (docs, 2026-11-27-docs/0002)
+- PROTOCOL.md for SPEC.md, master as the parent branch, and wp throughout the documents (docs references, 2026-11-28-docs-references/0000)
+- The current workplan in README.md's Commands (docs references, 2026-11-28-docs-references/0001)
+- PRINCIPLES.md on the parent branch and publish (docs references, 2026-11-28-docs-references/0002)
+- Links to the site and PyPI in pyproject.toml and README.md (docs references, 2026-11-28-docs-references/0003)
+- The BACKLOG.md item format in PROTOCOL.md and the init template (docs references, 2026-11-28-docs-references/0004)
+- BACKLOG.md in the item format, with the current candidates (docs references, 2026-11-28-docs-references/0005)
+
 ## v0.3.0 (2026-11-27)
 
 ### Breaking
