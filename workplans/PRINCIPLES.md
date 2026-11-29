@@ -29,6 +29,8 @@ Every task and every review holds to these.
   task leaves it passing, and tasks may add to it
 - a change a task needs outside its scope is raised for a later
   workplan
+- scores and contexts inform the choice of work; the choice is the
+  maintainer's, and no command refuses work by score
 
 ## Code
 

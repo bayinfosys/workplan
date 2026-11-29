@@ -77,7 +77,8 @@ stages a patch for review and commits nothing. `publish` is the only
 command that pushes to a branch the remote already has.
 
 The workplan's commands are verbs on their own: `new`, `list`, `show`,
-`edit` and `merge`; `new` and `merge` are the two that change branches.
+`edit`, `merge` and `publish`; `new` and `merge` are the two that check
+out another branch.
 Tasks and patches take a noun, then a verb: `task add`, `patch show`.
 `list` and `show` read; `add` is you supplying something; `gen` is the
 agent producing it; `edit` changes a document; `apply`, `accept`,

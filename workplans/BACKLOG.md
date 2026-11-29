@@ -277,25 +277,82 @@ it names the command.
 - ops and the command context take parent in place of master
 - messages and next steps name `wp` commands
 
+## Ref store
+
+A store of named entries in git refs, on no branch: a ref prefix is a
+store, a ref is a key, and a commit holding a tree of files is the
+value, with its subject and trailers as metadata.
+
+- put, get by name or by commit hash, list with each entry's subject
+  and trailers read from the commits alone, and delete
+- compare-and-swap through update-ref's old value; several refs in
+  one transaction with `update-ref --stdin`
+- an entry's history by parent links when asked; with none, a put
+  replaces the entry
+- fetch and push by explicit refspec, with nothing written to
+  .git/config; publish pushes the stores in a push of its own after
+  the branch, without `--atomic` where the host lacks it
+- an orphan branch per store as the fallback for a host that refuses
+  custom refs
+- the first task verifies pushes to refs/workplan/ on GitHub, on
+  GitLab with a commit-message push rule, and on Codeberg; Azure
+  DevOps and Bitbucket Cloud when accounts exist
+- one trailers atom per `for-each-ref` format: git 2.43 returns the
+  same values for several
+
 ## Context curation
 
-Workplans and backlog items gather context, such as bug reports, logs,
-notes and links, for people in discussion and for the agent, without
-adding bulk to the history of the parent branch.
+Problems observed in the project are recorded as contexts, each with
+its evidence; items and workplans name the contexts they answer, and
+`wp context get` assembles them for people in discussion and for the
+agent.
 
-- a context bundle: `wp context NAME|ID` prints an item or WORKPLAN.md,
-  the files and links it names, and the recent workplans that touch
-  the same files
-- curated text in the tree: excerpts and summaries in WORKPLAN.md's
-  Context section and in each task's NOTES.md
-- links in place of copies: a `Context:` trailer on an item, and in
-  WORKPLAN.md, naming paths and URLs
-- the archive, to decide: files under workplans/context/<name>/ on
-  the parent branch; a ref per context, refs/workplan/context/<name>,
-  on no branch, which a clone fetches only when asked and which can
-  be deleted without rewriting history; or Git LFS
-- refinement prompts that read the bundle, with a reply format that
-  adds or rewrites items; `wp discuss` and a Discuss panel on the page
-  over the same prompts
+- a context is a problem, kept apart from items, which are solutions:
+  an item names one or more contexts, and a context can support
+  several items
+- a manifest in the tree at workplans/contexts/<name>.md: the problem
+  statement, its source, its references and its trailers
+- files git handles well, such as text, logs of moderate size and
+  small images, as a commit under refs/workplan/contexts/<name> in the
+  ref store
+- data lakes, databases and large logs outside git, as a URI, the
+  query that reproduces the figure, and a digest of the result
+- evidence pinned by commit hash; a context named without a hash
+  means its latest version
+- `wp context get NAME...` fetches the named refs and prints the
+  contexts; `wp context fetch [NAME]`
+- `wp context add --reply FILE` takes a context from any source: a
+  chat, a script or a data-collection tool
+- a report of each context's cost and place: the compressed size of
+  its objects, and the host file limits (GitHub warns above 50 MB and
+  refuses above 100 MB); it refuses nothing
+- no personal data in the tree or the refs, only aggregates and
+  references; deleting a ref does not purge a host's copies
+- retiring a context, marked in its manifest, apart from deleting its
+  ref
+- refinement prompts that read contexts and propose items, new or
+  rescored, as replies for the maintainer to accept; `wp discuss` and
+  a Discuss panel on the page over the same prompts
 
-Depends: item-commands, gen-prompts
+Depends: ref-store, item-commands, gen-prompts
+
+## Item scores
+
+Each item shows a score from the contexts it names, and the item list
+shows items in score order with the appetite drawn as a line; scores
+inform the maintainer's choice of work and refuse nothing.
+
+- `Impact` on a context, written by the maintainer: the reach and
+  severity of the problem
+- problem confidence, computed from the kinds and number of a
+  context's references, weighted by the date of the newest
+- evidence kinds: an idea from review or chat; friction observed in
+  own use; repeated friction; an external report; external use
+- `Clarity` on an item, written by the maintainer: how clear the
+  solution is
+- the score is impact times problem confidence, with clarity shown
+  beside it
+- the appetite, a threshold in config.toml, drawn as a line by
+  `wp item list`, the board and the site
+
+Depends: context-curation, item-commands
