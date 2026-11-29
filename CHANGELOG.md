@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5.0 (2026-11-29)
+
+### Breaking
+
+- test.command and WORKPLAN_TEST_COMMAND are removed; set the pre-merge and pre-release hooks; merge runs with the workplan's branch checked out (hooks, 2026-11-29-hooks/0001)
+
+### Added
+
+- Hooks around the protocol commands (hooks, 2026-11-29-hooks/0000)
+- test.command becomes the pre-merge and pre-release hooks (hooks, 2026-11-29-hooks/0001)
+
 ## v0.4.0 (2026-11-29)
 
 ### Added
