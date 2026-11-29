@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0 (2026-11-29)
+
+### Added
+
+- wp changelog --version and --all (release, 2026-11-28-release/0000)
+- wp release, and wp publish pushes the tag (release, 2026-11-28-release/0001)
+
+### Changed
+
+- The release workflow, README.md and PROTOCOL.md (release, 2026-11-28-release/0002)
+
 ## v0.3.1 (2026-11-28)
 
 ### Changed
