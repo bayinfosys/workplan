@@ -171,37 +171,36 @@ The help names the command as it was run.
 
 - `--help` and the usage line print `wp` or `workplan`, as typed
 
-## Command responses
+## Command protocol
 
-Every command returns a `<Command>Response` model, checked when it is
-made and serialised from its fields, so the CLI, the HTTP API, the
-hooks and agents read one declared shape.
+Every command is declared once, as a function and a response type,
+and protocol commands also as a check; the registry runs and checks
+them, and the contract tests come from one loop over the registry.
 
-- a pydantic model per command, `MergeResponse`,
-  `PatchAcceptResponse`, with the shared fields workplan, task,
-  commit, tag and next
-- ops return the models; the registry renders them, and serialises
-  them for `--json` and HTTP; hooks read their fields
-- `wp schema [COMMAND]` prints a response's JSON Schema, for agents
-  and the board
-- pydantic becomes the package's one dependency; README.md's install
-  line says so
-
-## Check and act
-
-Each protocol command is a check and an action: the check reads,
-refuses as the command would, and returns what the command will do;
-the action does it. The registry runs the check, the pre hook, the
-action and the post hook.
-
-- check(arguments) returns a plan, a model; act(plan) returns the
-  response
-- ready_to_merge, merge_check, release_log and release_check become
-  checks, run once
+- a `<Command>Response` dataclass per command, `MergeResponse`,
+  `PatchAcceptResponse`, on a base `Response` with the shared fields
+  workplan, task, commit, tag and next; the response type is the
+  function's return annotation, and a protocol command without one
+  is refused when it is declared
+- each protocol command declares `check`: it reads, refuses as the
+  command would, and returns a plan, a dataclass; the action takes
+  the plan and returns the response; ready_to_merge, merge_check,
+  release_log and release_check become checks, run once
+- Registry.call runs the check, the pre hook, the action and the post
+  hook, and fails when the result is not the declared type or a field
+  does not match its annotation
 - `--show` on any protocol command prints the plan and writes nothing
-- a test of each check, writing nothing
-
-Depends: command-responses
+- a JSON Schema generator from the annotations; `wp schema [COMMAND]`
+  prints a response's schema; hooks read the shared fields
+- the contract tests, a subtest per command: a response dataclass, a
+  schema, a check for protocol commands, a PROTOCOL.md section, a
+  place in the reference; and a table of one minimal call per command
+  whose responses match their schemas
+- the standard library only: no dependency is added; mypy or pyright
+  checks the types in CI
+- tasks by area: the registry machinery, the workplan commands, the
+  task commands, the patch commands, release and changelog, the
+  documents
 
 ## Ops modules
 
@@ -214,7 +213,7 @@ parsing of documents is apart from the repository.
   functions of text, with tests that need no repository
 - plans.py keeps the repository queries
 
-Depends: check-and-act
+Depends: command-protocol
 
 ## Routing in the package
 
@@ -258,7 +257,7 @@ reference as data.
   schemas
 - PROTOCOL.md stays the specification
 
-Depends: command-responses
+Depends: command-protocol
 
 ## Names
 
