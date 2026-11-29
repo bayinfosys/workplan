@@ -170,3 +170,100 @@ by id, and never on a guess.
 The help names the command as it was run.
 
 - `--help` and the usage line print `wp` or `workplan`, as typed
+
+## Command responses
+
+Every command returns a `<Command>Response` model, checked when it is
+made and serialised from its fields, so the CLI, the HTTP API, the
+hooks and agents read one declared shape.
+
+- a pydantic model per command, `MergeResponse`,
+  `PatchAcceptResponse`, with the shared fields workplan, task,
+  commit, tag and next
+- ops return the models; the registry renders them, and serialises
+  them for `--json` and HTTP; hooks read their fields
+- `wp schema [COMMAND]` prints a response's JSON Schema, for agents
+  and the board
+- pydantic becomes the package's one dependency; README.md's install
+  line says so
+
+## Check and act
+
+Each protocol command is a check and an action: the check reads,
+refuses as the command would, and returns what the command will do;
+the action does it. The registry runs the check, the pre hook, the
+action and the post hook.
+
+- check(arguments) returns a plan, a model; act(plan) returns the
+  response
+- ready_to_merge, merge_check, release_log and release_check become
+  checks, run once
+- `--show` on any protocol command prints the plan and writes nothing
+- a test of each check, writing nothing
+
+Depends: command-responses
+
+## Ops modules
+
+The operations live one module per noun, as the commands do, and the
+parsing of documents is apart from the repository.
+
+- src/workplan/ops/: workplan.py, task.py, patch.py, and release.py
+  with the changelog
+- documents.py: sections, trailers, titles and task lines, as pure
+  functions of text, with tests that need no repository
+- plans.py keeps the repository queries
+
+Depends: check-and-act
+
+## Routing in the package
+
+Routing runs after each protocol command, in the package, with no git
+hooks.
+
+- after the post hook, the registry decides the next step from HEAD
+  and runs route.dispatch with it, in the background
+- `wp install`, the git hooks it writes and their text are removed;
+  nothing writes under .git
+- a commit made by hand is routed with `wp route --dispatch`
+- README.md's Routing and PROTOCOL.md change with it
+
+## Fast tests
+
+The suite runs in a fraction of its time.
+
+- the test modules run in parallel
+- most tests call the CLI in-process; a few end-to-end tests keep a
+  subprocess
+- the documents.py tests need no repository
+
+Depends: ops-modules
+
+## Documents for people and agents
+
+Each document has one purpose, and an agent reads the command
+reference as data.
+
+- README.md: what workplan is, install, a short example, links
+- GETTING_STARTED.md: the first run, as now
+- REFERENCE.md: the commands, their arguments and responses, the
+  configuration and the hooks, generated from the registry; a test
+  fails when it drifts
+- docs/: how-to pages: an agent (Claude Code, Codex, a chat), hook
+  recipes (tickets, notifications, CI), a self-hosted loop with
+  marigold
+- AGENTS.md at the root, for agents working in a repository planned
+  with workplan, and its counterpart written by init
+- `wp help --json`: the commands, their arguments and their response
+  schemas
+- PROTOCOL.md stays the specification
+
+Depends: command-responses
+
+## Names
+
+The code says parent where it means the parent branch, and `wp` where
+it names the command.
+
+- ops and the command context take parent in place of master
+- messages and next steps name `wp` commands
