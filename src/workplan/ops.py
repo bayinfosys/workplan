@@ -11,7 +11,6 @@ import re
 import stat
 import subprocess
 import tempfile
-from collections.abc import Callable
 from pathlib import Path
 
 from workplan import git, plans
@@ -490,26 +489,26 @@ def merge_message(arg: str | None, master: str) -> str:
     return squash_message(wid, master, ready_to_merge(wid, master))
 
 
-def merge(arg: str | None, master: str, edit: bool = True, message: str | None = None,
-          test_command: str = "", on_test: Callable[[str], None] | None = None) -> dict:
-    """Squash workplan/<id>/definition into master. The message is the
-    one given, or the SQUASH_COMMIT_MSG template rendered and opened in
-    the editor, as git commit does.
+def merge_check(arg: str | None, master: str) -> str:
+    """The workplan's branch, once every check before a merge passes and
+    the branch is checked out; refuses as merge would, writing nothing."""
+    branch = ready_to_merge(plans.workplan_id(arg), master)
+    if git.branch() != branch:
+        raise Fail(f"merge runs with {branch} checked out")
+    return branch
+
+
+def merge(arg: str | None, master: str, edit: bool = True, message: str | None = None) -> dict:
+    """Squash workplan/<id>/definition into master, with the branch
+    checked out. The message is the one given, or the SQUASH_COMMIT_MSG
+    template rendered and opened in the editor, as git commit does.
 
     Every listed task must be committed or dropped, and the branch must
-    contain master. With a test command, it runs first in the working
-    tree, with the branch checked out, and must pass. On any failure,
-    master and the tree are restored; on success, the local branch is
-    deleted.
+    contain master. On any failure, master and the tree are restored; on
+    success, the local branch is deleted.
     """
     wid = plans.workplan_id(arg)
-    branch = ready_to_merge(wid, master)
-    if test_command:
-        if git.branch() != branch:
-            raise Fail(f"switch to {branch} to run test.command")
-        if on_test:
-            on_test(test_command)
-        run_tests(test_command, branch)
+    branch = merge_check(wid, master)
 
     text = message if message is not None else squash_message(wid, master, branch)
 
@@ -533,7 +532,6 @@ def merge(arg: str | None, master: str, edit: bool = True, message: str | None =
     return {
         "workplan": wid,
         "commit": git.run("log", "-1", "--format=%h %s"),
-        "tested": test_command or None,
         "next": ["workplan publish"],
     }
 
@@ -578,30 +576,13 @@ def publish(arg: str | None, parent: str, remote: str) -> dict:
             "deleted": deleted}
 
 
-def run_tests(command: str, branch: str, stopped: str = "nothing merged") -> None:
-    """Run test.command in the working tree with the branch checked out;
-    fail with the end of its output when it fails."""
-    if git.branch() != branch:
-        raise Fail(f"switch to {branch} to run test.command")
-    result = subprocess.run(command, shell=True, capture_output=True, text=True)
-    if result.returncode != 0:
-        output = (result.stdout + result.stderr).strip()
-        raise Fail(f"test.command failed (exit {result.returncode}): {command}\n"
-                   f"{output[-3000:]}\n{stopped}")
-
-
 CHANGELOG = Path("CHANGELOG.md")
 
 
-def release(version: str, parent: str, test_command: str = "",
-            on_test: Callable[[str], None] | None = None, show: bool = False) -> dict:
-    """Write the changelog section for version under the title of
-    CHANGELOG.md, commit it as "release <version>", and tag that commit
-    version, in that order. The parent branch must be checked out with
-    no changes to tracked files, version must be a new tag name, a
-    workplan must have been merged since the latest tag, and the test
-    command, when set, must pass. With show, the section is returned and
-    nothing is written."""
+def release_log(version: str) -> dict:
+    """The changelog for version, from the latest tag, HEAD included, to
+    HEAD; refuses unless version is a new tag name and a workplan was
+    merged in that range."""
     if not git.ok("check-ref-format", f"refs/tags/{version}"):
         raise Fail(f"{version} is not a valid tag name")
     if git.ref_exists(f"refs/tags/{version}"):
@@ -612,17 +593,28 @@ def release(version: str, parent: str, test_command: str = "",
     if not log["workplans"]:
         raise Fail(f"nothing to release: no workplan merged in "
                    f"{log['from'] or 'the history'}..HEAD")
-    section = changelog_text(log)
-    if show:
-        return {"section": section}
+    return log
+
+
+def release_check(version: str, parent: str) -> dict:
+    """release_log, once the parent branch is checked out with no changes
+    to tracked files; refuses as release would, writing nothing."""
+    log = release_log(version)
     if git.branch() != parent:
         raise Fail(f"release runs with {parent} checked out")
     if git.run("status", "--porcelain", "--untracked-files=no"):
         raise Fail("tracked files have changes; commit or stash them first")
-    if test_command:
-        if on_test:
-            on_test(test_command)
-        run_tests(test_command, parent, "nothing released")
+    return log
+
+
+def release(version: str, parent: str, show: bool = False) -> dict:
+    """Write the changelog section for version under the title of
+    CHANGELOG.md, commit it as "release <version>", and tag that commit
+    version, in that order, once release_check passes. With show, the
+    section is returned and nothing is written."""
+    if show:
+        return {"section": changelog_text(release_log(version))}
+    section = changelog_text(release_check(version, parent))
 
     if CHANGELOG.is_file():
         text = CHANGELOG.read_text()
@@ -645,7 +637,6 @@ def release(version: str, parent: str, test_command: str = "",
         "version": version,
         "commit": commit,
         "tag": version,
-        "tested": test_command or None,
         "next": ["workplan publish"],
     }
 

@@ -79,6 +79,7 @@ class Command:
     render: Callable[[Any], str] | None = None
     cli_only: bool = False
     protocol: bool = False      # a protocol command, given as git commands in PROTOCOL.md
+    ready: Callable | None = None   # refuses as the command would, writing nothing
     method: str = ""
     route: str = ""
     pattern: re.Pattern | None = field(default=None, repr=False)
@@ -142,12 +143,15 @@ class Registry:
         self.version = version
         self.top = top
         self.commands: list[Command] = []
+        # runs a hook: (ctx, hook name, command, the arguments, the result or None)
+        self.hooks: Callable[[Any, str, Command, dict, Any], None] | None = None
 
     # -- declaring ----------------------------------------------------------
 
     def command(self, help: str = "", aliases: tuple[str, ...] = (),
                 render: Callable[[Any], str] | None = None, cli_only: bool = False,
-                method: str = "", route: str = "", protocol: bool = False):
+                method: str = "", route: str = "", protocol: bool = False,
+                ready: Callable | None = None):
         def register(function: Callable) -> Callable:
             words = function.__name__.removeprefix("cmd_").split("_")
             verb, noun = words[0], "_".join(words[1:]) or None
@@ -168,7 +172,7 @@ class Registry:
                 parameters.append(Parameter(p.name, kind, spec, default))
 
             command = Command(name, function, help, parameters, tuple(aliases), cli, render,
-                              cli_only, protocol)
+                              cli_only, protocol, ready)
             if not cli_only:
                 command.method, command.route = (method, route) if route else http_of(verb, noun)
                 command.pattern = compile_route(command.route)
@@ -277,7 +281,21 @@ class Registry:
             kwargs[param.name] = convert(param.kind, value, param.name)
             if param.kind is bool and kwargs[param.name] is None:
                 kwargs[param.name] = False
-        return command.function(ctx, **kwargs)
+        if (not command.protocol or self.hooks is None
+                or kwargs.get("show") or kwargs.get("prompt")):
+            return command.function(ctx, **kwargs)
+        if command.ready:
+            command.ready(ctx, **kwargs)
+        slug = command.name.replace(" ", "-")
+        self.hooks(ctx, f"pre-{slug}", command, kwargs, None)
+        result = command.function(ctx, **kwargs)
+        self.hooks(ctx, f"post-{slug}", command, kwargs, result)
+        return result
+
+    def hook_names(self) -> set[str]:
+        """pre-<command> and post-<command> for each protocol command."""
+        return {f"{when}-{c.name.replace(' ', '-')}" for c in self.commands if c.protocol
+                for when in ("pre", "post")}
 
     def get(self, name: str) -> Command:
         return next(c for c in self.commands if c.name == name or name in c.aliases)

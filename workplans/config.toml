@@ -28,5 +28,10 @@ timeout = 1800
 setup = ""             # shell command run in the worktree before the agent
 command = []           # argv for command; "{prompt}" is replaced, else stdin
 
-[test]
-command = "python -m unittest discover -s tests -q"   # merge runs it first
+[hooks]
+# pre-<command> runs before a protocol command and stops it by failing;
+# post-<command> runs after it. Shell commands, from the repository
+# root, given WP_HOOK, WP_COMMAND, WP_BRANCH, WP_WORKPLAN, WP_TASK,
+# WP_COMMIT and WP_TAG; see the README, Hooks.
+pre-merge = "python -m unittest discover -s tests -q"     # on the workplan branch
+pre-release = "python -m unittest discover -s tests -q"   # on master

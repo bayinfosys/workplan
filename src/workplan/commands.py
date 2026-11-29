@@ -11,7 +11,7 @@ import sys
 from dataclasses import dataclass
 from typing import Annotated
 
-from workplan import __version__, agent, config, git, ops, plans, route, serve
+from workplan import __version__, agent, config, git, hooks, ops, plans, route, serve
 from workplan.git import Fail
 from workplan.registry import Flag, Positional, Registry
 
@@ -42,6 +42,23 @@ def http_context() -> Context:
     """The context of an HTTP request: the config as it is now."""
     cfg = config.load()
     return Context(cfg, cfg["parent"], interactive=False)
+
+
+def run_hook(ctx: Context, name: str, command, args: dict, result) -> None:
+    """Run the hook of that name from [hooks], if one is set."""
+    hooks.check(registry.hook_names(), ctx.cfg["hooks"])
+    shell = ctx.cfg["hooks"].get(name)
+    if not shell:
+        return
+
+    def running(hook: str, text: str) -> None:
+        print(f"running {hook}: {text}", file=sys.stderr, flush=True)
+
+    hooks.run(name, command.name, shell, args, result,
+              on_run=running if ctx.interactive else None)
+
+
+registry.hooks = run_hook
 
 
 def read_reply(ctx: Context, reply: str | None) -> str:
@@ -129,16 +146,22 @@ def render_changelog(log: dict) -> str:
 def render_release(result: dict) -> str:
     if "section" in result:
         return result["section"].rstrip("\n")
-    tested = [f"test.command passed: {result['tested']}"] if result.get("tested") else []
-    return lines(tested + [f"committed {result['commit']}", f"tagged {result['tag']}", "",
-                           "next:"] + [f"  {n}" for n in result["next"]])
+    return lines([f"committed {result['commit']}", f"tagged {result['tag']}", "",
+                  "next:"] + [f"  {n}" for n in result["next"]])
 
 
 def render_merge(result: dict) -> str:
     if "message" in result:
         return result["message"].rstrip()
-    tested = [f"test.command passed: {result['tested']}"] if result.get("tested") else []
-    return lines(tested + [result["commit"], "", "next:"] + [f"  {n}" for n in result["next"]])
+    return lines([result["commit"], "", "next:"] + [f"  {n}" for n in result["next"]])
+
+
+def merge_ready(ctx, *, workplan=None, **_) -> None:
+    ops.merge_check(workplan, ctx.master)
+
+
+def release_ready(ctx, *, version, **_) -> None:
+    ops.release_check(version, ctx.master)
 
 
 # ---------------------------------------------------------------------------
@@ -191,21 +214,16 @@ def cmd_edit_workplan(ctx, *, workplan: WORKPLAN = None,
     return ops.save_document(wid, "WORKPLAN.md", text)
 
 
-@registry.command(help="run test.command, then squash the workplan into master; the editor "
-                       "opens on the message",
-                  render=render_merge, protocol=True)
+@registry.command(help="squash the workplan into master, with its branch checked out; the "
+                       "editor opens on the message",
+                  render=render_merge, protocol=True, ready=merge_ready)
 def cmd_merge_workplan(ctx, *, workplan: WORKPLAN = None,
                        message: Annotated[str, Flag("the message; skips the editor",
                                                     short="-m")] = None,
                        show: Annotated[bool, Flag("print the message; merge nothing")] = False):
     if show:
         return {"message": ops.merge_message(workplan, ctx.master)}
-    def running(command: str) -> None:
-        print(f"running test.command: {command}", file=sys.stderr, flush=True)
-
-    return ops.merge(workplan, ctx.master, edit=ctx.interactive, message=message,
-                     test_command=ctx.cfg["test"]["command"],
-                     on_test=running if ctx.interactive else None)
+    return ops.merge(workplan, ctx.master, edit=ctx.interactive, message=message)
 
 
 @registry.command(help="push the parent branch and each tag on HEAD, then delete the "
@@ -361,17 +379,13 @@ def cmd_changelog(ctx, *, start: Annotated[str, Positional("FROM", "a tag or com
     return ops.changelog(start, end, audience, version)
 
 
-@registry.command(help="run test.command, write the changelog section for VERSION into "
-                       "CHANGELOG.md, commit it and tag the commit",
-                  render=render_release, cli_only=True, protocol=True)
+@registry.command(help="write the changelog section for VERSION into CHANGELOG.md, commit it "
+                       "and tag the commit",
+                  render=render_release, cli_only=True, protocol=True, ready=release_ready)
 def cmd_release(ctx, *, version: Annotated[str, Positional("VERSION", "the new tag, such as "
                                                                       "v1.2.0")],
                 show: Annotated[bool, Flag("print the section; write nothing")] = False):
-    def running(command: str) -> None:
-        print(f"running test.command: {command}", file=sys.stderr, flush=True)
-
-    return ops.release(version, ctx.master, ctx.cfg["test"]["command"],
-                       on_test=running if ctx.interactive else None, show=show)
+    return ops.release(version, ctx.master, show=show)
 
 
 @registry.command(help="the next step after a commit",

@@ -34,10 +34,10 @@ DEFAULTS = {
         "setup": "",
         "command": [],
     },
-    "test": {
-        "command": "",
-    },
+    "hooks": {},
 }
+
+HOOK_PREFIX = "WORKPLAN_HOOK_"     # WORKPLAN_HOOK_PRE_MERGE sets hooks.pre-merge
 
 # environment variable -> (section or None, key, conversion)
 OVERRIDES = {
@@ -51,7 +51,6 @@ OVERRIDES = {
     "WORKPLAN_AGENT_MODEL": ("agent", "model", str),
     "WORKPLAN_AGENT_SETUP": ("agent", "setup", str),
     "WORKPLAN_AGENT_COMMAND": ("agent", "command", shlex.split),
-    "WORKPLAN_TEST_COMMAND": ("test", "command", str),
 }
 
 PATH = plans.ROOT / "config.toml"
@@ -73,6 +72,9 @@ def load() -> dict:
         if var in os.environ:
             target = cfg[section] if section else cfg
             target[key] = convert(os.environ[var])
+    for var, value in os.environ.items():
+        if var.startswith(HOOK_PREFIX):
+            cfg["hooks"][var.removeprefix(HOOK_PREFIX).lower().replace("_", "-")] = value
     return cfg
 
 

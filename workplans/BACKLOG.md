@@ -144,7 +144,7 @@ through pull requests.
 ## Unwind
 
 Step back through a workplan's task commits to the last that passes
-test.command, and send the failure to the task after it.
+the pre-merge hook, and send the failure to the task after it.
 
 - test each task commit, newest first, in a worktree; reset to the
   last that passes, with --keep

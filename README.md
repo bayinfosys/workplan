@@ -113,9 +113,9 @@ links to its git commands in PROTOCOL.md.
 | [`init`](PROTOCOL.md#wp-init) | create `workplans/` with README, PRINCIPLES.md, BACKLOG.md, config.toml and dispatch.sh; add the working files to .gitignore; commit |
 | [`new NAME [-m GOAL \| --reply FILE]`](PROTOCOL.md#wp-new) | `workplans/<date>-NAME/WORKPLAN.md` from its template, or the whole file given, on a new branch from the parent branch; commit |
 | [`edit [ID]`](PROTOCOL.md#wp-edit) | WORKPLAN.md in the editor; commit |
-| [`merge [ID] [-m MESSAGE] [--show]`](PROTOCOL.md#wp-merge) | run `test.command` and stop if it fails; squash the workplan into the parent branch, with the message from its template; `--show` prints the message |
+| [`merge [ID] [-m MESSAGE] [--show]`](PROTOCOL.md#wp-merge) | with the workplan's branch checked out, squash the workplan into the parent branch, with the message from its template; `--show` prints the message |
 | [`publish [ID]`](PROTOCOL.md#wp-publish) | push the parent branch to the remote, then each tag on its head, then delete the workplan's branches there; stops, doing nothing after it, if a push is refused; after `release`, pushes the branch and the tag |
-| [`release VERSION [--show]`](PROTOCOL.md#wp-release) | run `test.command` and stop if it fails; write the changelog section for VERSION under the title of CHANGELOG.md, commit it as `release VERSION` and tag that commit VERSION; refuses unless the parent branch is checked out with no changes to tracked files, VERSION is a new tag, and a workplan was merged since the latest tag; `--show` prints the section |
+| [`release VERSION [--show]`](PROTOCOL.md#wp-release) | write the changelog section for VERSION under the title of CHANGELOG.md, commit it as `release VERSION` and tag that commit VERSION; refuses unless the parent branch is checked out with no changes to tracked files, VERSION is a new tag, and a workplan was merged since the latest tag; `--show` prints the section |
 | [`task add TITLE [--depend N] [-m CHANGE]`](PROTOCOL.md#wp-task-add) | the next task's TASK.md and BREAKDOWN.md from their templates, and its line in WORKPLAN.md; the editor opens on TASK.md; commit |
 | `task add --reply FILE` | the new tasks in a `task gen` reply from a chat; `-` reads standard input; commit |
 | [`task gen [ID] [--prompt]`](PROTOCOL.md#wp-task-gen) | the agent writes each new task's TASK.md and BREAKDOWN.md; they are listed in WORKPLAN.md and committed with it; `--prompt` prints the prompt for a chat |
@@ -231,7 +231,61 @@ environment only.
 | `agent.setup` | `WORKPLAN_AGENT_SETUP` | |
 | `agent.command` | `WORKPLAN_AGENT_COMMAND` | `[]` |
 | `agent.attempts`, `agent.timeout` | | `3`, `1800` |
-| `test.command` | `WORKPLAN_TEST_COMMAND` | |
+| `hooks.<name>` | `WORKPLAN_HOOK_<NAME>` | |
+
+## Hooks
+
+Each protocol command runs a hook before it and a hook after it, when
+one is set: `pre-<command>` and `post-<command>`, the command's words
+joined by `-`, such as `pre-merge` and `post-patch-accept`. A hook is a
+shell command in the `[hooks]` table of `workplans/config.toml`, run
+from the repository root. `WORKPLAN_HOOK_<NAME>` overrides one, the
+name in upper case with `_` for `-`: `WORKPLAN_HOOK_POST_MERGE`. An
+empty value is no hook.
+
+```toml
+[hooks]
+pre-merge = "python -m unittest discover -s tests -q"     # on the workplan branch
+pre-release = "python -m unittest discover -s tests -q"   # on the parent branch
+post-merge = "notify-send \"merged $WP_WORKPLAN\""
+post-patch-accept = "scripts/ticket-done.sh"
+```
+
+The order is the pre hook, the command, the post hook; `merge` and
+`release` first make every check they would refuse on, so a pre hook
+that runs the tests does not run for a merge or a release that would
+be refused. A pre hook that
+exits non-zero stops the command, which changes nothing. A post hook
+that exits non-zero makes the command fail after its change, which
+stays. A hook's output is shown when it fails. `--show` and `--prompt`
+run no hooks, and the commands that only read have none. A key in
+`[hooks]` that names no protocol command fails the command.
+
+| Variable | Holds |
+|---|---|
+| `WP_HOOK`, `WP_COMMAND` | the hook and its command: `post-merge`, `merge` |
+| `WP_BRANCH` | the checked-out branch |
+| `WP_WORKPLAN`, `WP_TASK` | the workplan and the task, where the command has one |
+| `WP_COMMIT` | the commit the command made, in a post hook |
+| `WP_TAG` | the tag, in `post-release` |
+
+A pre hook's standard input is the command's arguments as JSON; a post
+hook's is the command's result, as `--json` prints it.
+
+The stages of a piece of work, and their hooks:
+
+| Stage | Hook |
+|---|---|
+| a workplan is created | `post-new` |
+| its tasks are written | `post-task-add`, `post-task-gen` |
+| a task is complete | `post-patch-accept` |
+| a workplan is complete | `post-merge` |
+| the work reaches the remote | `post-publish` |
+| a release is made | `post-release` |
+
+Hooks run code from the repository's config: a clone runs the hooks its
+config.toml sets. Commits made by hand run no hooks; `route.dispatch`
+runs after every commit, by hand or not (Routing).
 
 ## Agents
 
@@ -416,9 +470,9 @@ the prompts are the library's:
 python -m unittest discover -s tests
 ```
 
-workplans/config.toml sets this as `test.command`, so `wp merge` runs
-it, quietly, before squashing a workplan into master, and `wp release`
-before a release.
+workplans/config.toml sets this as the `pre-merge` and `pre-release`
+hooks, so `wp merge` runs it on the workplan branch before squashing,
+and `wp release` on master before a release.
 
 The tests build temporary repositories, compare each command with its
 by-hand git sequence, rehearse two clones sharing one origin, and
@@ -429,7 +483,7 @@ The version comes from git tags through setuptools-scm. A release is a
 
 ```bash
 wp release v0.4.0 --show         # the section it will write
-wp release v0.4.0                # test.command, CHANGELOG.md, commit, tag
+wp release v0.4.0                # pre-release, CHANGELOG.md, commit, tag
 wp publish                       # push master, then the tag
 ```
 

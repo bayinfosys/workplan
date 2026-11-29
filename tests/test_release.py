@@ -92,16 +92,23 @@ class Release(unittest.TestCase):
         self.assertIn("nothing to release: no workplan merged in v2..HEAD",
                       self.repo.wp("release", "v3", ok=False).stderr)
 
-    def test_the_tests_run_first(self):
+    def test_the_pre_release_hook(self):
         before = self.refs()
         result = self.repo.wp("release", "v2", ok=False,
-                              env={"WORKPLAN_TEST_COMMAND": "echo broken; false"})
-        self.assertIn("test.command failed (exit 1)", result.stderr)
-        self.assertIn("broken", result.stderr)
-        self.assertIn("nothing released", result.stderr)
+                              env={"WORKPLAN_HOOK_PRE_RELEASE": "echo broken; false"})
+        self.assertIn("pre-release failed (exit 1)", result.stderr)
+        self.assertIn("broken\nnothing done", result.stderr)
         self.assertEqual(before, self.refs())
-        out = self.repo.wp("release", "v2", env={"WORKPLAN_TEST_COMMAND": "true"}).stdout
-        self.assertIn("test.command passed: true", out)
+        # a release that would be refused runs no hook
+        result = self.repo.wp("release", "v1", ok=False,
+                              env={"WORKPLAN_HOOK_PRE_RELEASE": "true"})
+        self.assertIn("tag v1 exists", result.stderr)
+        self.assertNotIn("running pre-release", result.stderr)
+        result = self.repo.wp("release", "v2", env={"WORKPLAN_HOOK_PRE_RELEASE": "true",
+                                                     "WORKPLAN_HOOK_POST_RELEASE":
+                                                     "test \"$WP_TAG\" = v2"})
+        self.assertIn("running pre-release: true", result.stderr)
+        self.assertIn("running post-release: ", result.stderr)
 
     def test_route_after_a_release(self):
         self.repo.wp("release", "v2")

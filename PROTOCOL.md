@@ -269,7 +269,9 @@ The maintainer authors every commit, through the commands or by hand;
 agents write files and do not commit.
 
 The project's tests run before the squash merge and before a release,
-and the maintainer may run them at any step before. Each accepted task leaves them
+and the maintainer may run them at any step before. The `workplan`
+command runs them as the pre-merge and pre-release hooks (README.md,
+Hooks). Each accepted task leaves them
 passing.
 
 ## 6. The patch loop
@@ -417,7 +419,9 @@ Each protocol command of the `workplan` command, `wp`, is given below
 as the git commands it performs, in order. A line starting with `#`
 is a step for an editor, a person or an agent. The supporting
 commands, which read git or run the library and change nothing in the
-protocol, are in README.md.
+protocol, are in README.md. The `workplan` command also runs a
+configured hook before and after each protocol command (README.md,
+Hooks).
 
 The blocks use these variables:
 
@@ -472,13 +476,13 @@ git commit     -m "$w edit WORKPLAN.md" -- workplans/$w/WORKPLAN.md
 ## wp merge
 
 Squash the workplan into the parent branch once every listed task is
-committed or dropped, the branch contains the parent and the tests
-pass (section 9). Nothing is pushed; `wp publish` does that.
+committed or dropped and the branch, checked out, contains the parent.
+The project's tests run before it (section 9), as the pre-merge hook.
+Nothing is pushed; `wp publish` does that.
 
 ```bash
 git merge-base --is-ancestor $parent $b           # else rebase $b onto $parent
 git switch     $b
-<the project's test command>                      # stop if it fails
 { echo "$w <title>"; echo; echo "<goal>"; echo
   git log --reverse --format=%s $parent..$b | grep "^$w/[0-9]\{4\} "; echo
   for f in workplans/$w/[0-9][0-9][0-9][0-9]/TASK.md; do
@@ -516,14 +520,14 @@ commit it and tag that commit, with the parent branch checked out, no
 changes to tracked files, and at least one workplan merged since the
 latest tag. The section is the one `wp changelog --version $v` prints:
 the squash commits with a Workplan trailer since the latest tag, and
-their tasks' trailer blocks (README.md, Changelog). The tests run
-first. Nothing is pushed; `wp publish` does that.
+their tasks' trailer blocks (README.md, Changelog). The project's
+tests run before it, as the pre-release hook. Nothing is pushed;
+`wp publish` does that.
 
 ```bash
 # with $parent checked out; $v the version, such as v1.2.0
 git check-ref-format "refs/tags/$v"               # stop if it is not a tag name
 git rev-parse  -q --verify "refs/tags/$v"         # stop if the tag exists
-<the project's test command>                      # stop if it fails
 $EDITOR        CHANGELOG.md                       # under the title: "## $v (<date>)" and the section
 git commit     -m "release $v" -- CHANGELOG.md
 git tag        $v

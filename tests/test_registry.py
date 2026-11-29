@@ -148,5 +148,48 @@ class HTTP(unittest.TestCase):
                 return None
 
 
+class Hooks(unittest.TestCase):
+    def test_order_and_skips(self):
+        registry = Registry("wp", top=("workplan",))
+        calls = []
+
+        def ready(ctx, *, task, show=False):
+            calls.append(("ready", task))
+            if task == "9999":
+                raise Fail("not ready")
+
+        @registry.command(help="accept", protocol=True, ready=ready)
+        def cmd_accept_patch(ctx, *, task: Annotated[str, Positional("[ID/]NNNN")],
+                             show: Annotated[bool, Flag("print")] = False):
+            calls.append(("command", task))
+            return {"task": task, "commit": "abc1234 done"}
+
+        @registry.command(help="list")
+        def cmd_list_task(ctx):
+            calls.append(("command", "list"))
+            return {}
+
+        registry.hooks = lambda ctx, name, command, args, result: calls.append(
+            (name, args if result is None else result))
+        accept, listing = registry.get("patch accept"), registry.get("task list")
+        self.assertEqual(registry.hook_names(), {"pre-patch-accept", "post-patch-accept"})
+
+        registry.call(accept, None, {"task": "0000"})
+        self.assertEqual(calls, [
+            ("ready", "0000"),
+            ("pre-patch-accept", {"task": "0000", "show": False}),
+            ("command", "0000"),
+            ("post-patch-accept", {"task": "0000", "commit": "abc1234 done"}),
+        ])
+        calls.clear()
+        registry.call(accept, None, {"task": "0000", "show": True})
+        registry.call(listing, None, {})
+        self.assertEqual(calls, [("command", "0000"), ("command", "list")])
+        calls.clear()
+        with self.assertRaises(Fail):
+            registry.call(accept, None, {"task": "9999"})
+        self.assertEqual(calls, [("ready", "9999")])
+
+
 if __name__ == "__main__":
     unittest.main()

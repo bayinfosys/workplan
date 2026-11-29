@@ -66,37 +66,34 @@ class Guards(unittest.TestCase):
                                        "--format=%(trailers:key=BREAKING-CHANGE,valueonly)"),
                          "app.txt grows")
 
-    def test_merge_runs_the_test_command(self):
+    def test_merge_runs_the_pre_merge_hook_on_the_branch(self):
         wid = self.ready()
-        result = self.repo.wp("merge", env={"WORKPLAN_TEST_COMMAND": "grep -q goodbye app.txt"})
-        self.assertIn("running test.command: grep -q goodbye app.txt", result.stderr)
-        self.assertIn("test.command passed: grep -q goodbye app.txt", result.stdout)
+        result = self.repo.wp("merge", env={"WORKPLAN_HOOK_PRE_MERGE": "grep -q goodbye app.txt"})
+        self.assertIn("running pre-merge: grep -q goodbye app.txt", result.stderr)
         self.assertEqual(self.repo.git("branch", "--show-current"), "master")
         self.assertIn(f"{wid} ", self.repo.git("log", "-1", "--format=%s"))
 
-    def test_merge_refused_before_the_tests_says_nothing_of_them(self):
+    def test_merge_refused_before_its_hook_says_nothing_of_it(self):
         self.ready(tasks=2)
-        result = self.repo.wp("merge", ok=False, env={"WORKPLAN_TEST_COMMAND": "true"})
-        self.assertNotIn("running test.command", result.stderr)
+        result = self.repo.wp("merge", ok=False, env={"WORKPLAN_HOOK_PRE_MERGE": "true"})
+        self.assertNotIn("running pre-merge", result.stderr)
 
-    def test_merge_stops_when_the_test_command_fails(self):
+    def test_merge_stops_when_the_pre_merge_hook_fails(self):
         wid = self.ready()
         head = self.repo.git("rev-parse", "master")
         result = self.repo.wp("merge", ok=False,
-                              env={"WORKPLAN_TEST_COMMAND": "echo three failed; exit 3"})
-        self.assertIn("test.command failed (exit 3)", result.stderr)
-        self.assertIn("three failed", result.stderr)
+                              env={"WORKPLAN_HOOK_PRE_MERGE": "echo three failed; exit 3"})
+        self.assertIn("pre-merge failed (exit 3)", result.stderr)
+        self.assertIn("three failed\nnothing done", result.stderr)
         self.assertEqual(self.repo.git("branch", "--show-current"), f"workplan/{wid}/definition")
         self.assertEqual(self.repo.git("rev-parse", "master"), head)
 
-    def test_merge_runs_the_test_command_on_the_branch_alone(self):
+    def test_merge_runs_with_its_branch_checked_out(self):
         wid = self.ready()
         self.repo.git("switch", "-q", "master")
-        result = self.repo.wp("merge", wid, ok=False, env={"WORKPLAN_TEST_COMMAND": "true"})
-        self.assertIn(f"switch to workplan/{wid}/definition to run test.command", result.stderr)
-        self.assertNotIn("running test.command", result.stderr)
-        out = self.repo.wp("merge", wid, env={"WORKPLAN_TEST_COMMAND": ""}).stdout
-        self.assertNotIn("test.command", out)
+        result = self.repo.wp("merge", wid, ok=False, env={"WORKPLAN_HOOK_PRE_MERGE": "true"})
+        self.assertIn(f"merge runs with workplan/{wid}/definition checked out", result.stderr)
+        self.assertNotIn("running pre-merge", result.stderr)
 
     def test_merge_refuses_when_branch_lacks_master(self):
         wid = self.ready()
