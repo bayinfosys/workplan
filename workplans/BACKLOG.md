@@ -80,14 +80,24 @@ its context and the agent's reply to workplans/logs/, for debugging.
 ## Review page
 
 The page reads left to right, in the order work is created: the
-workplan, its tasks, a task's patch.
+project's workplans, a workplan, its tasks, a task's diff.
 
-- WORKPLAN.md on the left, rendered, edited in place
+- a left rail: the backlog, the current workplans, and the merged
+  workplans in merge order, newest first
+- WORKPLAN.md beside it, rendered, edited in place
 - the tasks as cards beside it, two per screen, scrolling: title,
   state, effects, trailers; uncommitted changes marked
-- a card opens its patch on the right: the diff, the files changed,
-  and Accept, Reject and Drop beside it
+- a card opens its diff on the right: the patch, with Accept, Reject
+  and Drop, in development and review; the task's commit once
+  accepted
+- a merged workplan shows its tasks as they stood at the merge, and
+  the diff of its squash commit, found by its Workplan trailer
+- `wp show ID --diff` prints a workplan's diff, for the page and the
+  CLI
+- the rail and the diff column collapse and expand
 - the board becomes a secondary view, or goes
+
+Depends: workplan-order
 
 ## Workplan order
 
@@ -266,3 +276,26 @@ it names the command.
 
 - ops and the command context take parent in place of master
 - messages and next steps name `wp` commands
+
+## Context curation
+
+Workplans and backlog items gather context, such as bug reports, logs,
+notes and links, for people in discussion and for the agent, without
+adding bulk to the history of the parent branch.
+
+- a context bundle: `wp context NAME|ID` prints an item or WORKPLAN.md,
+  the files and links it names, and the recent workplans that touch
+  the same files
+- curated text in the tree: excerpts and summaries in WORKPLAN.md's
+  Context section and in each task's NOTES.md
+- links in place of copies: a `Context:` trailer on an item, and in
+  WORKPLAN.md, naming paths and URLs
+- the archive, to decide: files under workplans/context/<name>/ on
+  the parent branch; a ref per context, refs/workplan/context/<name>,
+  on no branch, which a clone fetches only when asked and which can
+  be deleted without rewriting history; or Git LFS
+- refinement prompts that read the bundle, with a reply format that
+  adds or rewrites items; `wp discuss` and a Discuss panel on the page
+  over the same prompts
+
+Depends: item-commands, gen-prompts
