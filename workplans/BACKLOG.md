@@ -3,7 +3,7 @@
 Each `## ` heading is an item: a candidate workplan, named by its
 heading as a slug. Under it, the first paragraph is the goal, `- `
 lines are the tasks in view, and an optional trailer block, such as
-`Depends: <item>`, ends it. The order of the items carries no meaning.
+`Depends: <item>`, ends it.
 
 ## Provenance
 
@@ -31,8 +31,10 @@ workplan from one.
   `--gen`
 - items are added, edited and removed by hand: one edit to BACKLOG.md
   and one commit each
-- a Backlog column on the board: a card per item, opening its text,
-  with Start
+- a Backlog page: a card per item, in file order, with its title,
+  goal and task count, expanding to its tasks; Depends names link to
+  their cards; a text filter; Start
+- the cards are read-only; editing items from the page is later work
 - README.md and PROTOCOL.md describe the chain from item to patch
 
 ## Gen workplan
@@ -46,7 +48,7 @@ current state of the project.
 - with `--item NAME`, the item is the starting point, and it leaves
   BACKLOG.md in the workplan's first commit
 - its route
-- a Start with the agent button beside Start in the Backlog column
+- a Start with the agent button beside Start on the Backlog page
 
 Depends: gen-prompts
 
@@ -62,10 +64,10 @@ context and permissions.
   read-only
 - `patch gen`: one task and its files; edits, builds, runs the tests
   and repeats; write and shell
-- the context each prompt is built from, gathered in steps a reader
-  can follow
 - the claude-code and codex presets get read-only permissions for
   `new --gen` and `task gen`, and write and shell for `patch gen`
+
+Depends: context-build
 
 ## Prompt log
 
@@ -82,22 +84,29 @@ its context and the agent's reply to workplans/logs/, for debugging.
 The page reads left to right, in the order work is created: the
 project's workplans, a workplan, its tasks, a task's diff.
 
-- a left rail: the backlog, the current workplans, and the merged
-  workplans in merge order, newest first
+- the header chooses the view: Review, the default; Board, the
+  current page, unchanged; Backlog
+- a left rail: a link to the Backlog view with the item count, the
+  current workplans, and the merged workplans in merge order, newest
+  first
 - WORKPLAN.md beside it, rendered, edited in place
 - the tasks as cards beside it, two per screen, scrolling: title,
-  state, effects, trailers; uncommitted changes marked
-- a card opens its diff on the right: the patch, with Accept, Reject
-  and Drop, in development and review; the task's commit once
-  accepted
+  state, effects, trailers, and the steps the state allows;
+  uncommitted changes marked; no Reject once the task is complete
+- a card opens its diff column on the right: before a patch exists,
+  Copy prompt, then Paste reply, for work with a chat in the browser;
+  the patch with Apply, Accept, Reject and Drop in development and
+  testing; the post-patch-apply hook's output when it fails; the
+  task's commit once accepted
+- a patch is not edited in the page: it is rejected, the task's
+  documents are edited, and the patch is produced again
 - a merged workplan shows its tasks as they stood at the merge, and
   the diff of its squash commit, found by its Workplan trailer
 - `wp show ID --diff` prints a workplan's diff, for the page and the
   CLI
 - the rail and the diff column collapse and expand
-- the board becomes a secondary view, or goes
 
-Depends: workplan-order
+Depends: workplan-order, item-commands
 
 ## Workplan order
 
@@ -356,3 +365,91 @@ inform the maintainer's choice of work and refuse nothing.
   `wp item list`, the board and the site
 
 Depends: context-curation, item-commands
+
+## Issue protocol
+
+PROTOCOL.md defines issues: reports of problems, kept in the tree with
+their evidence and open until a resolution is written beside them.
+
+- the layout: workplans/issues/<id>/, holding ISSUE.md, RESOLVED.md
+  and evidence; `issues` a reserved name beside `templates`
+- ISSUE.md: Reported, Reporter (a git URL and a commit) and Version
+  lines, then Observed, Expected, Reproduce and Notes; its template;
+  it is not edited once reported
+- RESOLVED.md: Resolution (completed, declined or duplicate, naming
+  the other issue), Workplan, and a short text; a deferred issue stays
+  open; a reopened issue is a new issue naming the old
+- states from the files and git: open; taken, named by WORKPLAN.md on
+  an unmerged workplan branch; resolved, a RESOLVED.md exists
+- references are paths from the repository root: bare, in backticks,
+  or a Markdown link whose target starts with `/`; relative links are
+  not followed
+- the reply format: `===== <path> =====` blocks; `--reply` is a
+  format, read by a command that takes a reply and written by a
+  command that prints one
+- the protocol version is stated apart from the package version
+
+## Reply format
+
+One module reads and writes the reply format, and every command that
+takes or prints a reply uses it.
+
+- src/workplan/reply.py: FILE_HEADER, the block writer in
+  `agent.context()` and `commands.read_reply`
+- round-trip tests: files written as a reply and parsed back are the
+  same files
+- `patch add NNNN --reply [FILE]` in place of the FILE argument
+- reuse, modularity and testability recorded in the workplan's
+  Decisions
+
+Depends: issue-protocol
+
+## Issue commands
+
+The `wp issue` commands report, list, show and resolve issues.
+
+- `issue add NAME`: ISSUE.md from its template, in the editor; commit
+- `issue add --reply [FILE]`: ISSUE.md and evidence from a reply;
+  refuses paths outside the issue's directory and existing ids; commit
+- `issue list [--state open|taken|resolved]`, with `--json`: id,
+  title, state, resolution, and the workplans that name each issue
+- `issue show ID [--reply]`: the issue, its evidence and its
+  resolution; `--reply` prints them as a reply
+- `issue resolve ID KIND [-m TEXT]`: writes RESOLVED.md, with Workplan
+  set to the checked-out workplan if there is one; commit
+- open: evidence that arrives after the report, added to the issue by
+  `issue add ID --reply` with ISSUE.md untouched, or reported as a new
+  issue
+
+Depends: issue-protocol, reply-format
+
+## Context build
+
+`wp context build ID` gathers the documents a workplan or a task
+references, for an agent or a chat.
+
+- a workplan id gives WORKPLAN.md and its references; a task id adds
+  TASK.md, BREAKDOWN.md, NOTES.md and theirs
+- references read from the root, a leading `/` stripped, no `../`;
+  links into workplans/issues/ followed; a link to an issue's
+  directory brings ISSUE.md and its evidence
+- by default one path per line with the document that names it; with
+  `--reply`, the contents in the reply format, binary and oversized
+  files listed as left out
+- `task gen` and `patch gen` build their context through it
+- GETTING_STARTED.md: the round trip with a chat, `context build
+  --reply` out and `--reply` back
+
+Depends: issue-protocol, reply-format
+
+## Issues page
+
+The page shows the issues as the Backlog page shows the items.
+
+- an Issues view in the page's header
+- a card per issue: title, state, resolution, and the workplans that
+  name it; it opens ISSUE.md and lists the evidence
+- a filter by state and a text filter
+- the cards are read-only, as the Backlog page's are
+
+Depends: issue-commands, item-commands

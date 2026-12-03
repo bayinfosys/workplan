@@ -102,8 +102,7 @@ words joined by `-`, as a workplan name is: "Item commands" is
 - an optional trailer block ends the item, one `Key: value` line
   each; `Depends` names other items by name
 
-An item is the text from its heading to the next. The order of the
-items carries no meaning.
+An item is the text from its heading to the next.
 
 ```markdown
 # Backlog
