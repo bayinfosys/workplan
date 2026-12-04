@@ -207,7 +207,9 @@ def keep_patch(tid: str, result: dict) -> dict:
     directory = plans.ROOT / tid
     (directory / "output.patch").write_text(result.pop("patch"))
     (directory / "COMMIT_MSG").write_text(result["commit_msg"] + "\n")
-    result.update(task=tid, patch=str(directory / "output.patch"))
+    n = tid.rsplit("/", 1)[1]
+    result.update(task=tid, patch=str(directory / "output.patch"),
+                  next=[f"wp patch show {n}", f"wp patch apply {n}", f"wp patch accept {n}"])
     return result
 
 

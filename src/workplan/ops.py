@@ -157,6 +157,37 @@ def task_status(tid: str, master: str) -> dict:
     }
 
 
+def next_steps(wid: str, tasks: list[dict]) -> list[str]:
+    """The commands for the first task, in WORKPLAN.md's order, whose
+    state has a step; with none, merge once every task is complete."""
+    if not tasks:
+        return ["wp task gen", "wp task add"]
+    rank = {n: i for i, n in enumerate(plans.listed(wid)[0])}
+    for t in sorted(tasks, key=lambda t: rank.get(t["id"][-4:], len(rank))):
+        n = t["id"][-4:]
+        match t["state"]:
+            case "refinement":
+                return [f"wp patch gen {n}"]
+            case "development":
+                return [f"wp patch apply {n}"]
+            case "testing":
+                return [f"wp patch accept {n}", f"wp patch reject {n}"]
+            case "stale":
+                return [f"wp patch drop {n} && wp patch gen {n}"]
+    states = {t["state"] for t in tasks}
+    return ["wp merge"] if "complete" in states and states <= {"complete", "dropped"} else []
+
+
+def remote_position(remote: str) -> tuple[int | None, int | None]:
+    """HEAD's commits ahead of and behind its branch on the remote, as of
+    the last fetch; None when the remote has no such branch."""
+    ref = f"refs/remotes/{remote}/{git.branch()}"
+    if not git.ok("rev-parse", "--verify", "-q", ref):
+        return None, None
+    behind, ahead = git.run("rev-list", "--left-right", "--count", f"{ref}...HEAD").split()
+    return int(ahead), int(behind)
+
+
 def editable(wid: str) -> bool:
     return git.branch() == plans.branch_of(wid)
 
@@ -198,10 +229,14 @@ def ref_status(wid: str, ref: str, master: str) -> dict:
         "source": ref,
         "editable": False,
         "tasks": rows,
+        "next": [],
+        "remote": None,
+        "ahead": None,
+        "behind": None,
     }
 
 
-def status(arg: str | None, master: str) -> dict:
+def status(arg: str | None, master: str, remote: str | None = None) -> dict:
     if arg and ("/" in arg or plans.NNNN.fullmatch(arg)):
         tid = plans.task_id(arg)
         return {"workplan": tid.split("/")[0], "tasks": [task_status(tid, master)]}
@@ -209,6 +244,10 @@ def status(arg: str | None, master: str) -> dict:
     if not (plans.ROOT / wid).is_dir() and (ref := plans.branches().get(wid)):
         return ref_status(wid, ref, master)
     wid = plans.workplan_id(wid)
+    tasks = [task_status(tid, master) for tid in plans.workplan_tasks(wid)]
+    if not (remote and editable(wid) and git.ok("remote", "get-url", remote)):
+        remote = None
+    ahead, behind = remote_position(remote) if remote else (None, None)
     return {
         "workplan": wid,
         "title": plans.workplan_title(wid),
@@ -216,7 +255,11 @@ def status(arg: str | None, master: str) -> dict:
         "branch": plans.branch_of(wid),
         "source": "tree",
         "editable": editable(wid),
-        "tasks": [task_status(tid, master) for tid in plans.workplan_tasks(wid)],
+        "tasks": tasks,
+        "next": next_steps(wid, tasks) if editable(wid) else [],
+        "remote": remote,
+        "ahead": ahead,
+        "behind": behind,
     }
 
 

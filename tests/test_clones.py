@@ -34,6 +34,32 @@ class TwoClones(unittest.TestCase):
         data = json.loads(repo.wp("status", wid, "--json").stdout)
         return {t["id"].split("/")[1]: t["state"] for t in data["tasks"]}
 
+    def remote_line(self, repo: Repo) -> str:
+        return repo.wp("status").stdout.splitlines()[2]
+
+    def test_status_against_the_remote(self):
+        wid = planned(self.alice, tasks=2, agent=self.agent)
+        branch = f"workplan/{wid}/definition"
+        self.assertEqual(self.remote_line(self.alice), "not on origin")
+        self.alice.git("push", "-q", "origin", "master", branch)
+        self.assertEqual(self.remote_line(self.alice), "up to date with origin")
+        self.alice.wp("task", "edit", "0000", "--doc", "NOTES.md", "--text", "# Notes")
+        self.assertEqual(self.remote_line(self.alice), "origin: 1 ahead, 0 behind")
+
+        bob = self.clone("bob")
+        bob.git("switch", "-q", branch)
+        bob.wp("task", "edit", "0001", "--doc", "NOTES.md", "--text", "# Notes")
+        bob.git("push", "-q", "origin", branch)
+        self.assertEqual(self.remote_line(self.alice), "origin: 1 ahead, 0 behind")
+        self.alice.git("fetch", "-q", "origin")
+        self.assertEqual(self.remote_line(self.alice), "origin: 1 ahead, 1 behind")
+        data = json.loads(self.alice.wp("status", "--json").stdout)
+        self.assertEqual((data["remote"], data["ahead"], data["behind"]), ("origin", 1, 1))
+
+        self.alice.git("switch", "-q", "master")
+        data = json.loads(self.alice.wp("status", wid, "--json").stdout)
+        self.assertEqual((data["remote"], data["ahead"], data["behind"]), (None, None, None))
+
     def test_rehearsal(self):
         wid = planned(self.alice, tasks=2, agent=self.agent)
         self.alice.git("push", "-q", "origin", "master", f"workplan/{wid}/definition")

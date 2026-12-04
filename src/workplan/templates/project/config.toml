@@ -36,4 +36,5 @@ command = []           # argv for command; "{prompt}" is replaced, else stdin
 # WP_COMMIT and WP_TAG; see the README, Hooks.
 # pre-merge = "make test"       # the tests, on the workplan branch
 # pre-release = "make test"     # the tests, on the parent branch
+# post-patch-apply = "make test"  # the check, on each patch
 # post-merge = "echo merged $WP_WORKPLAN"

@@ -136,7 +136,7 @@ in the protocol.
 |---|---|
 | `list` | every workplan, in the tree or on another branch, and whether it is editable |
 | `show [ID]` | the workplan's goal and its tasks' states |
-| `task list [ID]`, `status [ID]` | each task's state; a workplan held only on another branch shows its committed states |
+| `task list [ID]`, `status [ID]` | the workplan's id and branch, the branch against the remote, when one is set, as of the last fetch, each task's state, and the next step; a workplan held only on another branch shows its committed states |
 | `task show NNNN` | the task's state and TASK.md |
 | `patch show NNNN` | the task, its state, COMMIT_MSG, its dependencies and their states, the files changed; then the staged change if applied, else output.patch |
 | `changelog [FROM] [TO] [--audience NAME] [--version VERSION] [--all]` | the changelog in Markdown, from the squash commits between two tags or commits and their tasks' trailers; `--version` heads it VERSION, dated today; `--all` gives a section per tag, newest first; writes nothing |
@@ -147,23 +147,50 @@ in the protocol.
 A task is `ID/NNNN`, or `NNNN` in the current branch's workplan. Every
 command takes `--json` to print its result as JSON.
 
-## Manual mode with a chat
+## The loops
 
-With no agent configured, any chat can do the agent's work. `--prompt`
+The work runs as three loops, one inside the next: a workplan holds
+tasks, and each task goes round its patch until the check passes.
+With no agent configured, any chat does the agent's work: `--prompt`
 prints the prompt the `none` agent would send, with the files it
-names; paste it into a chat, and paste the reply back:
+names; paste it into a chat, and give the reply back with `--reply`
+or `patch add`. The reply formats are in
+[PROTOCOL.md, Replies](PROTOCOL.md#replies).
 
 ```bash
-wp task gen --prompt          # paste into a chat
-wp task add --reply reply.txt # its new tasks; - reads standard input
-wp patch gen 0000 --prompt
-wp patch add 0000 reply.txt   # its diff and commit message line
+wp new NAME --reply WORKPLAN.md         # a branch and WORKPLAN.md, committed; or -m GOAL
+wp task gen --prompt > prompt.md        # paste into a chat
+wp task add --reply tasks.md            # its new tasks, committed
+
+# each round
+wp status                               # each task's state; next: the step to take
+wp patch gen NNNN --prompt > prompt.md  # paste into a chat
+wp patch add NNNN reply.md              # output.patch and COMMIT_MSG; the tree is unchanged
+wp patch show NNNN                      # read the diff
+wp patch apply NNNN                     # staged; post-patch-apply runs the check
+wp patch accept NNNN                    # committed with the task's files
+
+# when the check fails
+wp patch reject NNNN                    # the patch comes back out
+wp task edit NNNN --doc NOTES.md        # the check's output
+wp patch gen NNNN                       # NOTES.md goes with the task; with a chat, --prompt and patch add
+wp patch apply NNNN                     # the check runs again
+
+# when every task is complete
+wp merge                                # one squash commit on the parent branch
+wp publish                              # push the parent branch, delete the workplan's branches
 ```
 
 `patch add` applies the reply's diff to the head of the workplan's
 branch in a separate worktree, and refuses a reply with no diff or one
-that does not apply. In the page, Copy prompt and Paste reply do the
-same, beside Gen tasks and Gen patch.
+that does not apply. It and `patch gen` leave the tree unchanged, and
+print the next steps. `patch apply` stages the patch and runs the
+`post-patch-apply` hook (Hooks); a hook that fails leaves the patch
+applied, in `testing`, for `patch reject`. `patch drop` discards a
+patch that is not applied. `wp task edit NNNN` before `wp patch gen
+NNNN` changes a task's scope. In the page, Copy prompt and Paste reply
+do the same as `--prompt` and `patch add`, beside Gen tasks and Gen
+patch.
 
 ## Changelog
 
@@ -249,8 +276,13 @@ empty value is no hook.
 pre-merge = "python -m unittest discover -s tests -q"     # on the workplan branch
 pre-release = "python -m unittest discover -s tests -q"   # on the parent branch
 post-merge = "notify-send \"merged $WP_WORKPLAN\""
+post-patch-apply = "python -m unittest discover -s tests -q"  # the check, on each patch
 post-patch-accept = "scripts/ticket-done.sh"
 ```
+
+`post-patch-apply` is the check on a patch: it runs on the patched
+tree, and when it fails the patch stays applied, in `testing`, for
+`patch reject` (The loops).
 
 The order is the pre hook, the command, the post hook; `merge` and
 `release` first make every check they would refuse on, so a pre hook
@@ -279,6 +311,7 @@ The stages of a piece of work, and their hooks:
 |---|---|
 | a workplan is created | `post-new` |
 | its tasks are written | `post-task-add`, `post-task-gen` |
+| a patch is checked | `post-patch-apply` |
 | a task is complete | `post-patch-accept` |
 | a workplan is complete | `post-merge` |
 | the work reaches the remote | `post-publish` |

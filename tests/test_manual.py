@@ -29,6 +29,37 @@ class Manual(unittest.TestCase):
         data = json.loads(self.repo.wp("status", "--json").stdout)
         return next(t["state"] for t in data["tasks"] if t["id"].endswith(n))
 
+    def next_line(self) -> str:
+        return self.repo.wp("status").stdout.rstrip("\n").splitlines()[-1]
+
+    def test_status_with_no_tasks(self):
+        wid = planned(self.repo, tasks=0)
+        out = self.repo.wp("status").stdout
+        self.assertEqual(out.splitlines()[:4], [f"{wid}: greeting",
+                                                f"workplan/{wid}/definition", "", "no tasks"])
+        self.assertEqual(self.next_line(), "next: wp task gen or wp task add")
+
+    def test_status_names_the_next_step(self):
+        planned(self.repo)
+        reply = f"```diff\n{DIFF}```\n"
+        self.assertEqual(self.next_line(), "next: wp patch gen 0000")
+        self.repo.wp("patch", "add", "0000", input=reply)
+        self.assertEqual(self.next_line(), "next: wp patch apply 0000")
+        self.repo.wp("patch", "apply", "0000")
+        self.assertEqual(self.next_line(), "next: wp patch accept 0000 or wp patch reject 0000")
+        data = json.loads(self.repo.wp("status", "--json").stdout)
+        self.assertEqual(data["next"], ["wp patch accept 0000", "wp patch reject 0000"])
+        self.repo.wp("patch", "accept", "0000")
+        self.assertEqual(self.next_line(), "next: wp merge")
+
+    def test_status_of_a_stale_patch(self):
+        planned(self.repo)
+        self.repo.wp("patch", "add", "0000", input=f"```diff\n{DIFF}```\n")
+        self.repo.write("app.txt", "hi\n")
+        self.repo.commit_all("by hand")
+        self.assertEqual(self.state("0000"), "stale")
+        self.assertEqual(self.next_line(), "next: wp patch drop 0000 && wp patch gen 0000")
+
     def test_prompts_change_nothing(self):
         wid = planned(self.repo)
         before = self.repo.git("status", "--porcelain")
@@ -111,6 +142,12 @@ class Manual(unittest.TestCase):
         reply = f"Here it is.\n\n{wid}/0000 Say goodbye\n\n```diff\n{DIFF}```\n"
         out = self.repo.wp("patch", "add", "0000", input=reply).stdout
         self.assertIn("by a pasted reply", out)
+        self.assertIn("the tree is unchanged\n\nnext:\n  wp patch show 0000\n"
+                      "  wp patch apply 0000\n  wp patch accept 0000", out)
+        self.repo.wp("patch", "drop", "0000")
+        data = json.loads(self.repo.wp("patch", "add", "0000", "--json", input=reply).stdout)
+        self.assertEqual(data["next"], ["wp patch show 0000", "wp patch apply 0000",
+                                        "wp patch accept 0000"])
         self.assertEqual(self.repo.read(f"workplans/{wid}/0000/COMMIT_MSG"),
                          f"{wid}/0000 Say goodbye\n")
         self.assertIn("+goodbye", self.repo.read(f"workplans/{wid}/0000/output.patch"))

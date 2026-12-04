@@ -246,6 +246,18 @@ hooks.
 - a commit made by hand is routed with `wp route --dispatch`
 - README.md's Routing and PROTOCOL.md change with it
 
+## Hook tree check
+
+A hook that changes the tree fails, so a check must reproduce the
+committed files.
+
+- the library reads `git status --porcelain --untracked-files=all`
+  before and after each hook; a difference fails the hook, naming the
+  paths, and the changes stay
+- open: a project that builds files after `patch apply` and commits
+  them with `accept` fails this; either the built files go in the
+  patch or are ignored, or the rule is dropped
+
 ## Fast tests
 
 The suite runs in a fraction of its time.

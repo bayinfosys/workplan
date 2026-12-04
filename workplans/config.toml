@@ -35,3 +35,4 @@ command = []           # argv for command; "{prompt}" is replaced, else stdin
 # WP_COMMIT and WP_TAG; see the README, Hooks.
 pre-merge = "python -m unittest discover -s tests -q"     # on the workplan branch
 pre-release = "python -m unittest discover -s tests -q"   # on master
+post-patch-apply = "python -m unittest discover -s tests -q"   # the check, on each patch

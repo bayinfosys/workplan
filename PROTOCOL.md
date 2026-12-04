@@ -206,7 +206,10 @@ The steps that make the change, numbered, in order.
 
 ### NOTES.md
 
-Review questions about the task and their answers.
+Review questions about the task and their answers, and the output of a
+failed check, written by hand after the patch is taken back out. The
+patch is then produced again with NOTES.md beside TASK.md and
+BREAKDOWN.md; `patch gen` gives all three to the agent.
 
 ### output.patch
 
@@ -224,6 +227,78 @@ the change does:
 ```
 
 A change that needs a second line to describe is two tasks.
+
+### Replies
+
+A reply is the text a chat or a person gives back for a task's files
+or for a patch. `wp task add --reply` reads a task reply and `wp patch
+add` reads a patch reply.
+
+A task reply holds files, each after a line of its own naming its
+path between `=====` and `=====`. The paths read are
+`workplans/<id>/<nnnn>/TASK.md`, `BREAKDOWN.md` and `NOTES.md` of the
+workplan; text before the first path line and files at other paths
+are ignored. A file may be wrapped in a fenced block. A task is new
+when its directory does not exist and its TASK.md is in the reply;
+existing tasks are left as they are. Two tasks:
+
+```text
+===== workplans/2026-11-24-one-package/0003/TASK.md =====
+# Read the settings from one place
+
+The handlers read their settings from the resolved ModelSettings.
+
+Effects:
+
+- set_model_config_env is removed
+
+Depends: none
+Change: refactor
+Audience: developers
+===== workplans/2026-11-24-one-package/0003/BREAKDOWN.md =====
+# Breakdown
+
+1. Pass ModelSettings to each handler.
+2. Remove set_model_config_env and its callers.
+===== workplans/2026-11-24-one-package/0004/TASK.md =====
+# Document the settings
+
+README.md lists each setting and where it is read.
+
+Effects:
+
+- README.md's Settings names each field of ModelSettings
+
+Depends: 0003
+Change: docs
+Audience: users
+===== workplans/2026-11-24-one-package/0004/BREAKDOWN.md =====
+# Breakdown
+
+1. Write README.md's Settings from ModelSettings.
+```
+
+A patch reply holds a commit message line and a unified diff. The
+diff is the first fenced block that holds a line starting
+`diff --git` or `--- `; with no such block, it runs from the first
+such line to the end of the reply. The commit message line is the
+first line before the diff that starts with the workplan id, `/`, four
+digits and a space; backticks around it and a `COMMIT_MSG:` prefix are
+ignored. A line naming another task is refused; with no line, the
+commit message is the task id and the title of its TASK.md. One patch:
+
+````text
+2026-11-24-one-package/0004 Document the settings
+
+```diff
+--- a/README.md
++++ b/README.md
+@@ -1 +1,3 @@
+ # model-server
++
++## Settings
+```
+````
 
 ## 4. Document templates
 
@@ -278,8 +353,9 @@ passing.
 1. Produce output.patch and COMMIT_MSG from TASK.md and BREAKDOWN.md,
    against the head of the workplan branch.
 2. Apply the patch to the tree and the index, and read the diff.
-3. If the diff is wrong, take it back out, adjust TASK.md or
-   BREAKDOWN.md, and produce it again.
+3. If the diff is wrong or a check fails, take it back out, record the
+   check's output in NOTES.md or adjust TASK.md or BREAKDOWN.md, and
+   produce it again.
 4. When the diff is right, commit it with COMMIT_MSG, together with the
    task's directory and WORKPLAN.md.
 
@@ -535,8 +611,8 @@ git tag        $v
 ## wp task add
 
 The next task from its templates, listed in WORKPLAN.md. `--reply
-FILE` writes the tasks in a reply and commits them as
-`$w define tasks`.
+FILE` writes the new tasks in a task reply (section 3, Replies) and
+commits them as `$w define tasks`.
 
 ```bash
 mkdir $t
@@ -581,8 +657,8 @@ git commit     -m "$w drop $n" -- workplans/$w/WORKPLAN.md
 
 ## wp patch add
 
-A reply from a chat or a person, holding a commit message line and a
-diff, becomes the task's patch. The `workplan` command applies the
+A patch reply from a chat or a person (section 3, Replies) becomes the
+task's patch. The `workplan` command applies the
 diff in a worktree and keeps the diff git produces there.
 
 ```bash

@@ -88,6 +88,25 @@ def task_table(data: dict) -> str:
                  for t in data["tasks"])
 
 
+def render_status(data: dict) -> str:
+    if "branch" not in data:
+        return task_table(data)
+    title = f"{data['workplan']}: {data['title']}" if data["title"] else data["workplan"]
+    where = "" if data["editable"] else f" ({data['source']}, read-only)"
+    out = [title, data["branch"] + where]
+    if remote := data["remote"]:
+        if data["ahead"] is None:
+            out.append(f"not on {remote}")
+        elif data["ahead"] == data["behind"] == 0:
+            out.append(f"up to date with {remote}")
+        else:
+            out.append(f"{remote}: {data['ahead']} ahead, {data['behind']} behind")
+    out += ["", task_table(data) if data["tasks"] else "no tasks"]
+    if data["next"]:
+        out += ["", "next: " + " or ".join(data["next"])]
+    return lines(out)
+
+
 def agent_report(result: dict) -> list[str]:
     return [result["report"], ""] if result.get("report") else []
 
@@ -122,7 +141,7 @@ def render_gen_patch(result: dict) -> str:
     ]
     if result["note"]:
         out.append(f"note: {result['note']}")
-    return lines(out)
+    return lines(out + ["the tree is unchanged", "", "next:"] + [f"  {n}" for n in result["next"]])
 
 
 def render_patch(data: dict) -> str:
@@ -239,9 +258,10 @@ def cmd_publish_workplan(ctx, *, workplan: WORKPLAN = None):
 # ---------------------------------------------------------------------------
 # task
 
-@registry.command(help="each task's state", aliases=("status",), render=task_table)
+@registry.command(help="the workplan and its branch, each task's state, and the next step",
+                  aliases=("status",), render=render_status)
 def cmd_list_task(ctx, *, workplan: WORKPLAN = None):
-    return ops.status(workplan, ctx.master)
+    return ops.status(workplan, ctx.master, ctx.cfg["remote"])
 
 
 @registry.command(help="a task: its state and its documents", render=render_task)

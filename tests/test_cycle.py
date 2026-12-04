@@ -164,6 +164,7 @@ class Cycle(unittest.TestCase):
         wid = planned(self.repo)
         out = self.repo.wp("patch", "gen", "0000", env=self.env).stdout
         self.assertIn("agent finished", out)
+        self.assertIn("the tree is unchanged\n\nnext:\n  wp patch show 0000\n", out)
         self.assertEqual(self.states(), {"0000": "development"})
         self.assertEqual(self.repo.read(f"workplans/{wid}/0000/COMMIT_MSG"),
                          f"{wid}/0000 Say goodbye\n")

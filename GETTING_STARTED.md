@@ -51,7 +51,7 @@ wp merge                                       # one squash commit on main
 wp publish                                     # with a remote: push main, delete the branches
 ```
 
-`wp status` shows each task's state at any point. Every step is a
+`wp status` shows each task's state and the next step at any point. Every step is a
 sequence of git commands, given in [PROTOCOL.md](PROTOCOL.md); the
 commands run them in order.
 
@@ -70,8 +70,9 @@ Then the agent writes the tasks and the patches, and you review:
 wp new greeting                    # the editor opens on WORKPLAN.md: goal, context, findings
 wp task gen                        # the agent writes the tasks; committed
 wp patch gen 0000                  # the agent writes output.patch and COMMIT_MSG
-wp patch show 0000                 # read it
-wp patch accept 0000               # or: wp patch reject 0000
+wp patch show 0000                 # read it; or: wp patch drop 0000
+wp patch apply 0000                # staged, for the tests; or: wp patch reject 0000
+wp patch accept 0000               # committed with the task's files
 wp merge && wp publish
 ```
 
