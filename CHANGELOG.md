@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.6.0 (2026-12-04)
+
+### Added
+
+- patch add and patch gen give the next steps (the loops, 2026-12-03-loops/0000)
+- wp status names the next step (the loops, 2026-12-03-loops/0001)
+- wp status gives the branch against the remote (the loops, 2026-12-03-loops/0005)
+- Accept names staged paths outside the patch (reject fix, 2026-12-04-reject-fix/0001)
+
+### Fixed
+
+- Refuse apply, reject and drop on a committed task (reject fix, 2026-12-04-reject-fix/0000)
+
+### Changed
+
+- Architecture and documentation items in BACKLOG.md (architecture backlog, 2026-11-29-architecture-backlog/0000)
+- Command protocol item in BACKLOG.md (command protocol backlog, 2026-11-29-command-protocol-backlog/0000)
+- Review page and Context curation in BACKLOG.md (review and context backlog, 2026-11-29-review-context-backlog/0000)
+- Ref store, Context curation and Item scores in BACKLOG.md (context and scores backlog, 2026-11-29-context-scores-backlog/0000)
+- Scores inform in PRINCIPLES.md (context and scores backlog, 2026-11-29-context-scores-backlog/0001)
+- BACKLOG.md order and the workplan's commands in the READMEs (context and scores backlog, 2026-11-29-context-scores-backlog/0002)
+- No order for backlog items (pages backlog, 2026-12-03-pages-backlog/0000)
+- Review page and Backlog page in BACKLOG.md (pages backlog, 2026-12-03-pages-backlog/0001)
+- Issue items in BACKLOG.md (pages backlog, 2026-12-03-pages-backlog/0002)
+- Replies and NOTES.md in PROTOCOL.md (the loops, 2026-12-03-loops/0003)
+- The loops in README.md (the loops, 2026-12-03-loops/0004)
+- Hook tree check in BACKLOG.md (the loops, 2026-12-03-loops/0006)
+- Unaccept in BACKLOG.md (reject fix, 2026-12-04-reject-fix/0002)
+
 ## v0.5.0 (2026-11-29)
 
 ### Breaking
