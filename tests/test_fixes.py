@@ -53,6 +53,30 @@ class Guards(unittest.TestCase):
         result = self.repo.wp("patch", "accept", "0000", ok=False)
         self.assertIn(f"{wid}/0000 is not listed in WORKPLAN.md", result.stderr)
 
+    def test_a_committed_patch_is_refused(self):
+        wid = self.ready()
+        head = self.repo.git("rev-parse", "HEAD")
+        commit = self.repo.git("log", "-1", "--format=%h %s")
+        for verb in ("apply", "reject", "drop"):
+            result = self.repo.wp("patch", verb, "0000", ok=False)
+            self.assertIn(f"{wid}/0000 is complete: {commit}", result.stderr)
+            self.assertEqual(self.repo.git("status", "--porcelain"), "")
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), head)
+        self.assertTrue((self.repo.path / f"workplans/{wid}/0000/output.patch").is_file())
+        self.assertEqual(self.repo.read("app.txt"), "hello\ngoodbye\n")
+
+    def test_accept_names_staged_paths_outside_the_patch(self):
+        wid = planned(self.repo)
+        self.repo.wp("patch", "gen", "0000", env=self.env)
+        self.repo.wp("patch", "apply", "0000")
+        self.repo.write("built.txt", "made by a check\n")
+        self.repo.git("add", "built.txt")
+        out = self.repo.wp("patch", "accept", "0000").stdout
+        self.assertIn("also committed, staged and not in the patch: built.txt", out)
+        self.assertNotIn("app.txt", out.split("\n", 1)[1])
+        self.assertIn("built.txt", self.repo.git("show", "--name-only", "--format=", "HEAD"))
+        self.assertEqual(self.repo.git("status", "--porcelain"), "")
+
     def test_merge_message_carries_breaking_changes(self):
         wid = self.ready()
         self.assertNotIn("BREAKING-CHANGE", self.repo.wp("merge", "--show").stdout)

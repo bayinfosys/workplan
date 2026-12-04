@@ -175,6 +175,18 @@ the pre-merge hook, and send the failure to the task after it.
 - the by-hand steps in PROTOCOL.md; a how-to with a demo workplan of
   eight tasks and a regression in the fifth
 
+## Unaccept
+
+A task commit that is still only local can be taken back, so a patch
+accepted by mistake returns to `testing` with no revert.
+
+- `wp patch unaccept NNNN`: allowed only when HEAD is that task's
+  commit and the commit is not on the remote; a soft reset to HEAD~1
+  leaves the patch applied, in `testing`
+- refused once the commit is pushed: pushed history is not rewritten,
+  and the change goes back out as a new task
+- PROTOCOL.md gives its git steps
+
 ## Current workplan
 
 Off a workplan branch, a command that writes acts on a workplan named

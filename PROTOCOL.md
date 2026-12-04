@@ -680,9 +680,11 @@ git apply      --check $t/output.patch
 
 ## wp patch apply
 
-Stage the patch for review.
+Stage the patch for review. Refused for a task that is complete or
+merged: its change is committed, and the refusal names the commit.
 
 ```bash
+git log        -E --grep="^$w/$n " --format='%h %s' -n 1   # a commit: refused
 git apply      --index $t/output.patch
 git diff       --cached                           # read it; run the tests
 ```
@@ -690,8 +692,11 @@ git diff       --cached                           # read it; run the tests
 ## wp patch accept
 
 Commit the patch with the task's files. Refused on the parent branch,
-for a task not listed under ## Tasks, and when COMMIT_MSG is not one
-line starting with the task id.
+for a task not listed under ## Tasks, for a task that is complete or
+merged, and when COMMIT_MSG is not one line starting with the task id.
+The commit holds the whole index: a path staged beforehand goes in with
+the patch, and the `workplan` command names each one the patch does not
+hold.
 
 ```bash
 git apply      --index $t/output.patch            # unless applied already
@@ -701,9 +706,13 @@ git commit     -F $t/COMMIT_MSG
 
 ## wp patch reject
 
-Take an applied, uncommitted patch back out.
+Take an applied, uncommitted patch back out. Refused for a task that
+is complete or merged, naming its commit; the tree and the index are
+unchanged. A committed patch reads as applied, so without the refusal
+its reverse would be staged and land in the next commit.
 
 ```bash
+git log        -E --grep="^$w/$n " --format='%h %s' -n 1   # a commit: refused
 # when the check fails, restore the edited files first
 git apply      --index -R --check $t/output.patch
 git apply      --index -R $t/output.patch
@@ -711,9 +720,11 @@ git apply      --index -R $t/output.patch
 
 ## wp patch drop
 
-Delete an unapplied patch and its commit message.
+Delete an unapplied patch and its commit message. Refused for a task
+that is complete or merged, naming its commit.
 
 ```bash
+git log        -E --grep="^$w/$n " --format='%h %s' -n 1   # a commit: refused
 git apply      -R --check $t/output.patch         # succeeds if applied: reject
 rm $t/output.patch $t/COMMIT_MSG
 ```

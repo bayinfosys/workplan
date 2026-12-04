@@ -392,9 +392,18 @@ def _patch(task: str) -> tuple[str, Path]:
     return tid, _need(plans.ROOT / tid / "output.patch")
 
 
-def apply(task: str) -> str:
+def _uncommitted(tid: str, master: str) -> None:
+    """Refuse a task whose patch is committed: its change is in history,
+    so the patch reads as applied whether or not anything is staged."""
+    name, commit = state(tid, master)
+    if name in ("merged", "complete"):
+        raise Fail(f"{tid} is {name}: {commit}")
+
+
+def apply(task: str, master: str) -> str:
     """Stage the patch in the tree and the index; return its stat."""
-    _, patch = _patch(task)
+    tid, patch = _patch(task)
+    _uncommitted(tid, master)
     if patch_applied(patch):
         raise Fail(f"{patch}: already applied")
     git.run("apply", "--index", str(patch))
@@ -426,9 +435,11 @@ def review(task: str, master: str) -> dict:
     }
 
 
-def accept(task: str, master: str) -> str:
+def accept(task: str, master: str) -> dict:
     """Apply the patch if needed, and commit it with COMMIT_MSG, together
-    with the task's directory and WORKPLAN.md."""
+    with the task's directory and WORKPLAN.md. The whole index is
+    committed; paths staged beforehand that the patch does not hold are
+    named in the result, not refused."""
     tid, patch = _patch(task)
     wid = tid.split("/")[0]
     msg = _need(plans.ROOT / tid / "COMMIT_MSG")
@@ -440,20 +451,23 @@ def accept(task: str, master: str) -> str:
     lines = msg.read_text().strip().splitlines()
     if len(lines) != 1 or not lines[0].startswith(f"{tid} "):
         raise Fail(f"{msg}: one line, starting '{tid} '")
-    name, commit = state(tid, master)
-    if name in ("merged", "complete"):
-        raise Fail(f"{tid} is {name}: {commit}")
+    _uncommitted(tid, master)
 
     if not patch_applied(patch):
         git.run("apply", "--index", str(patch))
     git.run("add", "--", str(plans.ROOT / tid), str(plans.plan_path(wid)))
+    numstat = git.run("apply", "--numstat", "-z", str(patch), strip=False).split("\0")
+    ours = {f.rsplit("\t", 1)[-1] for f in numstat} | {str(plans.plan_path(wid))}
+    staged = git.run("diff", "--cached", "--name-only", "-z", strip=False).split("\0")
+    also = [p for p in staged if p and p not in ours and not p.startswith(f"{plans.ROOT / tid}/")]
     git.run("commit", "-q", "-F", str(msg))
-    return git.run("log", "-1", "--format=%h %s")
+    return {"commit": git.run("log", "-1", "--format=%h %s"), "also": also}
 
 
-def drop_patch(task: str) -> dict:
+def drop_patch(task: str, master: str) -> dict:
     """Delete an unapplied patch and its COMMIT_MSG."""
     tid, patch = _patch(task)
+    _uncommitted(tid, master)
     if patch_applied(patch):
         raise Fail(f"{patch}: applied; patch reject takes it out first")
     removed = [str(patch)]
@@ -465,9 +479,10 @@ def drop_patch(task: str) -> dict:
     return {"task": tid, "removed": removed}
 
 
-def reject(task: str) -> str:
+def reject(task: str, master: str) -> str:
     """Take an applied, uncommitted patch back out of the tree and index."""
-    _, patch = _patch(task)
+    tid, patch = _patch(task)
+    _uncommitted(tid, master)
     if not patch_applied(patch):
         raise Fail(f"{patch}: not applied")
     if not git.ok("apply", "--index", "-R", "--check", str(patch)):

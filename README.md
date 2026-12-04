@@ -125,7 +125,7 @@ links to its git commands in PROTOCOL.md.
 | [`patch add NNNN [FILE]`](PROTOCOL.md#wp-patch-add) | a reply from a chat, with its commit message line and diff, becomes output.patch and COMMIT_MSG; standard input when FILE is left out |
 | [`patch gen NNNN [--prompt]`](PROTOCOL.md#wp-patch-gen) | the agent writes output.patch and COMMIT_MSG; `--prompt` prints the prompt for a chat |
 | [`patch apply NNNN`](PROTOCOL.md#wp-patch-apply) | stage the patch in the tree and the index |
-| [`patch accept NNNN`](PROTOCOL.md#wp-patch-accept) | commit the patch with COMMIT_MSG, together with the task's directory and WORKPLAN.md |
+| [`patch accept NNNN`](PROTOCOL.md#wp-patch-accept) | commit the patch with COMMIT_MSG, together with the task's directory and WORKPLAN.md; names any other staged path it commits |
 | [`patch reject NNNN`](PROTOCOL.md#wp-patch-reject) | take an applied patch back out |
 | [`patch drop NNNN`](PROTOCOL.md#wp-patch-drop) | delete an unapplied output.patch and its COMMIT_MSG |
 

@@ -356,25 +356,27 @@ def cmd_gen_patch(ctx, *, task: TASK,
 @registry.command(help="stage the patch in the tree and the index", render=lambda r: r["stat"],
                   protocol=True)
 def cmd_apply_patch(ctx, *, task: TASK):
-    return {"stat": ops.apply(task)}
+    return {"stat": ops.apply(task, ctx.master)}
 
 
 @registry.command(help="commit the patch with COMMIT_MSG and the task's files",
-                  render=lambda r: r["commit"], protocol=True)
+                  render=lambda r: lines([r["commit"]] + [f"also committed, staged and not in "
+                                                          f"the patch: {p}" for p in r["also"]]),
+                  protocol=True)
 def cmd_accept_patch(ctx, *, task: TASK):
-    return {"commit": ops.accept(task, ctx.master)}
+    return ops.accept(task, ctx.master)
 
 
 @registry.command(help="delete an unapplied patch and its COMMIT_MSG",
                   render=lambda r: lines(f"removed {p}" for p in r["removed"]), protocol=True)
 def cmd_drop_patch(ctx, *, task: TASK):
-    return ops.drop_patch(task)
+    return ops.drop_patch(task, ctx.master)
 
 
 @registry.command(help="take an applied patch back out", render=lambda r: r["result"],
                   protocol=True)
 def cmd_reject_patch(ctx, *, task: TASK):
-    return {"result": ops.reject(task)}
+    return {"result": ops.reject(task, ctx.master)}
 
 
 # ---------------------------------------------------------------------------
