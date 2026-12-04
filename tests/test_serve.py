@@ -70,6 +70,19 @@ class Serve(unittest.TestCase):
         rows = self.ok("/api/workplan")
         self.assertEqual([(r["id"].endswith("greeting"), r["editable"]) for r in rows], [(True, True)])
 
+    def test_backlog(self):
+        self.repo.write("workplans/BACKLOG.md", "# Backlog\n\n## One package\n\nA goal.\n\n"
+                                                "- a task\n")
+        self.repo.commit_all("backlog")
+        self.start()
+        self.assertEqual([i["name"] for i in self.ok("/api/backlog")], ["one-package"])
+        self.assertEqual(self.ok("/api/backlog/one-package")["tasks"], ["a task"])
+        self.assertEqual(self.call("/api/backlog/nothing")[0], 400)
+        created = self.ok("/api/workplan", {"backlog": "one-package"})
+        self.assertTrue(created["workplan"].endswith("-one-package"))
+        self.assertEqual(created["item"], "one-package")
+        self.assertEqual(self.ok("/api/backlog"), [])
+
     def test_documents(self):
         wid = planned(self.repo)
         self.start()

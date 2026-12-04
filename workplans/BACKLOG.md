@@ -17,26 +17,6 @@ The squash message records who did what, collected from git.
   trailers after its first line
 - Signed-off-by left to the maintainer: it certifies the DCO
 
-## Item commands
-
-An item on the backlog becomes a workplan, as a workplan becomes tasks
-and a task becomes a patch; the commands read items and start a
-workplan from one.
-
-- `wp item list` and `wp item show NAME` over the `## ` headings of
-  BACKLOG.md, with `--json` for the board and the site
-- `wp new --item NAME` fills WORKPLAN.md from the item, names the
-  workplan after it, and removes the item from BACKLOG.md in the
-  workplan's first commit; it combines with `-m`, `--reply` and
-  `--gen`
-- items are added, edited and removed by hand: one edit to BACKLOG.md
-  and one commit each
-- a Backlog page: a card per item, in file order, with its title,
-  goal and task count, expanding to its tasks; Depends names link to
-  their cards; a text filter; Start
-- the cards are read-only; editing items from the page is later work
-- README.md and PROTOCOL.md describe the chain from item to patch
-
 ## Gen workplan
 
 The agent writes WORKPLAN.md, as `task gen` writes the tasks: goal,
@@ -45,7 +25,7 @@ current state of the project.
 
 - `wp new NAME --gen`: a fourth source for WORKPLAN.md beside the
   editor, `-m` and `--reply`; `--prompt` prints the prompt for a chat
-- with `--item NAME`, the item is the starting point, and it leaves
+- with `--backlog NAME`, the item is the starting point, and it leaves
   BACKLOG.md in the workplan's first commit
 - its route
 - a Start with the agent button beside Start on the Backlog page
@@ -106,7 +86,7 @@ project's workplans, a workplan, its tasks, a task's diff.
   CLI
 - the rail and the diff column collapse and expand
 
-Depends: workplan-order, item-commands
+Depends: workplan-order
 
 ## Workplan order
 
@@ -367,7 +347,7 @@ agent.
   rescored, as replies for the maintainer to accept; `wp discuss` and
   a Discuss panel on the page over the same prompts
 
-Depends: ref-store, item-commands, gen-prompts
+Depends: ref-store, gen-prompts
 
 ## Item scores
 
@@ -386,9 +366,9 @@ inform the maintainer's choice of work and refuse nothing.
 - the score is impact times problem confidence, with clarity shown
   beside it
 - the appetite, a threshold in config.toml, drawn as a line by
-  `wp item list`, the board and the site
+  `wp backlog list`, the board and the site
 
-Depends: context-curation, item-commands
+Depends: context-curation
 
 ## Issue protocol
 
@@ -476,4 +456,4 @@ The page shows the issues as the Backlog page shows the items.
 - a filter by state and a text filter
 - the cards are read-only, as the Backlog page's are
 
-Depends: issue-commands, item-commands
+Depends: issue-commands

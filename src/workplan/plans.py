@@ -147,6 +147,64 @@ def depends_on(tid: str) -> list[str]:
     return depends_of(path.read_text(), tid.split("/")[0]) if path.is_file() else []
 
 
+BACKLOG = ROOT / "BACKLOG.md"
+
+
+def item_blocks(text: str) -> list[str]:
+    """BACKLOG.md split at each '## ' heading; the first block is the text
+    before the first item."""
+    return re.split(r"^(?=## )", text, flags=re.M)
+
+
+def item_name(block: str) -> str:
+    """An item's name: its heading as a slug."""
+    title = block.partition("\n")[0][3:].strip()
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+
+
+def items(text: str | None = None) -> list[dict]:
+    """The items of BACKLOG.md, or of the text given, in file order. An
+    item runs from its '## ' heading to the next."""
+    if text is None:
+        if not BACKLOG.is_file():
+            return []
+        text = BACKLOG.read_text()
+    out = []
+    for block in item_blocks(text)[1:]:
+        heading, _, body = block.partition("\n")
+        title = heading[3:].strip()
+        name = item_name(block)
+        if not NAME.fullmatch(name):
+            raise git.Fail(f"BACKLOG.md: the heading {title!r} gives no item name")
+        if any(i["name"] == name for i in out):
+            raise git.Fail(f"BACKLOG.md: two items are named {name}")
+        paragraphs = [p for p in re.split(r"\n\s*\n", body.strip()) if p]
+        goal = ""
+        if paragraphs and not paragraphs[0].startswith("- "):
+            goal = " ".join(paragraphs[0].split())
+        tasks = []
+        for line in body.splitlines():
+            if line.startswith("- "):
+                tasks.append(line[2:].strip())
+            elif line.startswith("  ") and tasks and line.strip():
+                tasks[-1] += " " + line.strip()
+        pairs = trailers(block)
+        depends = next((v for k, v in pairs if k.lower() == "depends"), "")
+        out.append({"name": name, "title": title, "goal": goal, "tasks": tasks,
+                    "trailers": dict(pairs),
+                    "depends": [d.strip() for d in depends.split(",") if d.strip()],
+                    "text": block.rstrip() + "\n"})
+    return out
+
+
+def item(name: str, text: str | None = None) -> dict:
+    """One item of BACKLOG.md, or of the text given, by name."""
+    found = next((i for i in items(text) if i["name"] == name), None)
+    if found is None:
+        raise git.Fail(f"no item {name} in BACKLOG.md; wp backlog list names them")
+    return found
+
+
 def title_of(text: str) -> str:
     """The text of a document's first '# ' line."""
     m = TITLE.search(text)

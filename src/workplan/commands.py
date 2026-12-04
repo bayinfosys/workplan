@@ -116,6 +116,11 @@ def render_workplans(rows: list[dict]) -> str:
                  f"{r['source']}" for r in rows)
 
 
+def render_items(rows: list[dict]) -> str:
+    return lines(f"{r['name']:<36} {len(r['tasks']):>2} task{'' if len(r['tasks']) == 1 else 's'}"
+                 + (f"   depends: {', '.join(r['depends'])}" if r["depends"] else "") for r in rows)
+
+
 def render_workplan(data: dict) -> str:
     where = data["source"] + ("" if data["editable"] else ", read-only")
     head = [data["title"] or data["workplan"], f"{data['branch']} ({where})", ""]
@@ -207,18 +212,23 @@ def cmd_show_workplan(ctx, *, workplan: WORKPLAN = None):
 @registry.command(help="a workplan on a new branch; the editor opens on WORKPLAN.md; "
                        "it is committed",
                   render=lambda r: f"switched to {r['branch']}\ncreated {r['created']}\n"
+                  + (f"took {r['item']} from BACKLOG.md\n" if r["item"] else "")
                   + committed(r), protocol=True)
-def cmd_new_workplan(ctx, *, name: Annotated[str, Positional("NAME", "lower-case words joined by -")],
+def cmd_new_workplan(ctx, *, name: Annotated[str, Positional(
+                         "NAME", "lower-case words joined by -; the item's name with --backlog",
+                         optional=True)] = None,
                      goal: Annotated[str, Flag("the goal; skips the editor", short="-m")] = None,
                      reply: Annotated[str, Flag("a whole WORKPLAN.md, from a chat or a file; "
-                                                "- reads standard input")] = None):
+                                                "- reads standard input")] = None,
+                     backlog: Annotated[str, Flag("start from this BACKLOG.md item, which "
+                                                  "leaves BACKLOG.md")] = None):
     if goal and reply:
         raise Fail("give a goal or a reply, not both")
     if reply is not None:
-        return ops.plan(name, ctx.master, text=read_reply(ctx, reply))
-    if not goal and not ctx.interactive:
+        return ops.plan(name, ctx.master, text=read_reply(ctx, reply), item=backlog)
+    if not goal and not backlog and not ctx.interactive:
         raise Fail("a new workplan needs a goal")
-    return ops.plan(name, ctx.master, goal=goal)
+    return ops.plan(name, ctx.master, goal=goal, item=backlog)
 
 
 @registry.command(help="edit WORKPLAN.md: the editor, or the text given; it is committed",
@@ -257,6 +267,16 @@ def cmd_publish_workplan(ctx, *, workplan: WORKPLAN = None):
 
 # ---------------------------------------------------------------------------
 # task
+
+@registry.command(help="the items of BACKLOG.md, in file order", render=render_items)
+def cmd_list_backlog(ctx):
+    return plans.items()
+
+
+@registry.command(help="one item of BACKLOG.md, as written", render=lambda r: r["text"].rstrip("\n"))
+def cmd_show_backlog(ctx, *, item: Annotated[str, Positional("NAME", "the item's name")]):
+    return plans.item(item)
+
 
 @registry.command(help="the workplan and its branch, each task's state, and the next step",
                   aliases=("status",), render=render_status)

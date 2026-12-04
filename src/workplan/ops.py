@@ -11,6 +11,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import textwrap
 from pathlib import Path
 
 from workplan import git, plans
@@ -28,6 +29,8 @@ DOCUMENT = re.compile(r"WORKPLAN\.md|\d{4}/(?:TASK|BREAKDOWN|NOTES)\.md")
 
 CHANGE_PLACEHOLDER = "<The change, in a sentence or two.>"
 INTENT_PLACEHOLDER = "<The kind of work and its effect, in one sentence.>"
+CONTEXT_PLACEHOLDER = """<The code, files and facts needed to work on the tasks. Name files by
+their paths; an agent without tools is given the files named here.>"""
 GOAL_PLACEHOLDER = "<What is true when this workplan reaches master, in a few sentences.>"
 
 HOOK_MARK = "# installed by workplan"
@@ -100,12 +103,35 @@ def init() -> list[str]:
     return done
 
 
-def plan(name: str, master: str, goal: str | None = None, today: str | None = None,
-         text: str | None = None) -> dict:
+def backlog_context(item: dict) -> str:
+    """WORKPLAN.md's Context for a workplan started from a backlog item."""
+    tasks = [textwrap.fill(t, 70, initial_indent="- ", subsequent_indent="  ")
+             for t in item["tasks"]]
+    depends = [f"Depends: {', '.join(item['depends'])}"] if item["depends"] else []
+    return "\n\n".join(["From the backlog item:", *(["\n".join(tasks)] if tasks else []),
+                         *depends])
+
+
+def plan(name: str | None, master: str, goal: str | None = None, today: str | None = None,
+         text: str | None = None, item: str | None = None) -> dict:
     """A new workplan: WORKPLAN.md from its template, or the text given,
     committed as '<id> workplan' on a new branch from master. With
     neither a goal nor a text, the editor opens on the rendered template,
-    as git commit does; leaving it unchanged creates nothing."""
+    as git commit does; leaving it unchanged creates nothing. From a
+    backlog item, the goal and context are the item's, and the item
+    leaves BACKLOG.md in the same commit."""
+    start = master_ref(master)
+    found = None
+    if item:
+        try:
+            backlog = git.run("show", f"{start}:{plans.BACKLOG}", strip=False)
+        except Fail:
+            backlog = ""
+        found = plans.item(item, backlog)
+        name = name or found["name"]
+        goal = goal or found["goal"]
+    if not name:
+        raise Fail("a new workplan needs a name")
     if not plans.NAME.fullmatch(name):
         raise Fail(f"{name}: a workplan name is lower-case words joined by '-'")
     wid = f"{today or datetime.date.today().isoformat()}-{name}"
@@ -114,11 +140,11 @@ def plan(name: str, master: str, goal: str | None = None, today: str | None = No
         raise Fail(f"workplan {wid} exists")
     if git.ref_exists(f"refs/heads/{branch}"):
         raise Fail(f"branch {branch} exists")
-    start = master_ref(master)
 
     rendered = plans.render("documents", "WORKPLAN.md", id=wid,
                                 title=name.replace("-", " "), intent=INTENT_PLACEHOLDER,
-                                goal=" ".join(goal.split()) if goal else GOAL_PLACEHOLDER)
+                                goal=" ".join(goal.split()) if goal else GOAL_PLACEHOLDER,
+                                context=backlog_context(found) if found else CONTEXT_PLACEHOLDER)
     if text is not None:
         if m := re.search(r"^# Workplan (\S+):", text, re.M):
             if m[1] != wid:
@@ -139,8 +165,15 @@ def plan(name: str, master: str, goal: str | None = None, today: str | None = No
     path = plans.plan_path(wid)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
+    paths = [str(path)]
+    if found:
+        blocks = plans.item_blocks(plans.BACKLOG.read_text())
+        kept = [b for b in blocks[1:] if plans.item_name(b) != found["name"]]
+        plans.BACKLOG.write_text("".join([blocks[0], *kept]).rstrip("\n") + "\n")
+        paths.append(str(plans.BACKLOG))
     return {"workplan": wid, "branch": branch, "created": str(path),
-            "commit": commit_paths([str(path)], f"{wid} workplan")}
+            "item": found["name"] if found else None,
+            "commit": commit_paths(paths, f"{wid} workplan")}
 
 
 # ---------------------------------------------------------------------------

@@ -8,8 +8,7 @@ $goal
 
 ## Context
 
-<The code, files and facts needed to work on the tasks. Name files by
-their paths; an agent without tools is given the files named here.>
+$context
 
 ## Findings
 

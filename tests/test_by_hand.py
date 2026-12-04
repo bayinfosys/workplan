@@ -12,7 +12,7 @@ from pathlib import Path
 from string import Template
 
 from support import SRC, Repo, agent_env, planned, scripted_agent
-from workplan.ops import INTENT_PLACEHOLDER
+from workplan.ops import CONTEXT_PLACEHOLDER, INTENT_PLACEHOLDER
 
 TEMPLATES = SRC / "workplan" / "templates"
 GOAL = "app.txt says goodbye. Nothing else changes."
@@ -60,7 +60,8 @@ class ByHand(unittest.TestCase):
         self.hand.commit_all("app")
         self.hand.wp("init")
         first = Template((TEMPLATES / "documents/WORKPLAN.md").read_text()).substitute(
-            id=wid, title="greeting", intent=INTENT_PLACEHOLDER, goal=GOAL)
+            id=wid, title="greeting", intent=INTENT_PLACEHOLDER, goal=GOAL,
+            context=CONTEXT_PLACEHOLDER)
         plan = first.replace("## Tasks\n\n", "## Tasks\n\n0000  Task number 0\n\n")
         task = self.tool.read(f"workplans/{wid}/0000/TASK.md")
         breakdown = self.tool.read(f"workplans/{wid}/0000/BREAKDOWN.md")

@@ -319,7 +319,7 @@ in `workplans/templates/documents/`.
 
 | Template | Values |
 |---|---|
-| documents/WORKPLAN.md | `$id`, `$title`, `$intent`, `$goal` |
+| documents/WORKPLAN.md | `$id`, `$title`, `$intent`, `$goal`, `$context` |
 | documents/TASK.md | `$id`, `$title`, `$depends`, `$change` |
 | documents/BREAKDOWN.md | `$id`, `$title` |
 | documents/NOTES.md | `$id`, `$title` |
@@ -536,16 +536,25 @@ git commit     -m "workplan init" -- workplans .gitignore
 ## wp new
 
 A workplan on a new branch from the parent branch. `--reply FILE` gives the whole
-WORKPLAN.md in place of the template.
+WORKPLAN.md in place of the template. `--backlog NAME` starts from a
+BACKLOG.md item: its goal is the goal, its tasks and Depends are the
+context, and the item leaves BACKLOG.md in the same commit.
 
 ```bash
 git switch     -c $b $parent
 mkdir -p workplans/$w
 cp $T/WORKPLAN.md workplans/$w/
-$EDITOR workplans/$w/WORKPLAN.md                  # replace $id, $title, $intent, $goal
-# from a BACKLOG.md item: remove it there, and add BACKLOG.md below
+$EDITOR workplans/$w/WORKPLAN.md                  # replace $id, $title, $intent, $goal, $context
 git add        workplans/$w/WORKPLAN.md
 git commit     -m "$w workplan" -- workplans/$w/WORKPLAN.md
+```
+
+From a BACKLOG.md item, the last two lines become these, so the commit
+holds both files:
+
+```bash
+$EDITOR workplans/BACKLOG.md                      # delete the item, heading to next heading
+git commit     -m "$w workplan" -- workplans/$w/WORKPLAN.md workplans/BACKLOG.md
 ```
 
 ## wp edit

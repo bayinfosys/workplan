@@ -11,6 +11,11 @@
 
 <header class="bar">
   <span class="brand">workplan</span>
+  <nav class="views" aria-label="Views">
+    <button id="view-board" class="quiet" aria-pressed="true">Board</button>
+    <button id="view-backlog" class="quiet" aria-pressed="false">Backlog
+      <span id="backlog-count" class="count"></span></button>
+  </nav>
   <label class="picker">
     <span class="hidden-label">Workplan</span>
     <select id="picker"></select>
@@ -42,6 +47,18 @@
   </section>
 
   <section id="board" class="board" aria-label="Tasks by state"></section>
+
+  <section id="backlog" class="backlog" hidden aria-labelledby="backlog-title">
+    <div class="backlog-head">
+      <h1 id="backlog-title">Backlog</h1>
+      <label class="filter">Filter
+        <input id="backlog-filter" type="search" autocomplete="off">
+      </label>
+    </div>
+    <p class="hint">The items of workplans/BACKLOG.md, in file order. Start
+      makes a workplan from an item, and the item leaves BACKLOG.md.</p>
+    <div id="backlog-cards" class="items"></div>
+  </section>
 </main>
 
 <aside id="panel" class="panel" hidden aria-labelledby="panel-title">

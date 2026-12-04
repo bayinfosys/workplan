@@ -113,6 +113,7 @@ links to its git commands in PROTOCOL.md.
 |---|---|
 | [`init`](PROTOCOL.md#wp-init) | create `workplans/` with README, PRINCIPLES.md, BACKLOG.md, config.toml and dispatch.sh; add the working files to .gitignore; commit |
 | [`new NAME [-m GOAL \| --reply FILE]`](PROTOCOL.md#wp-new) | `workplans/<date>-NAME/WORKPLAN.md` from its template, or the whole file given, on a new branch from the parent branch; commit |
+| [`new [NAME] --backlog ITEM`](PROTOCOL.md#wp-new) | a workplan from a BACKLOG.md item; the item leaves BACKLOG.md in the same commit |
 | [`edit [ID]`](PROTOCOL.md#wp-edit) | WORKPLAN.md in the editor; commit |
 | [`merge [ID] [-m MESSAGE] [--show]`](PROTOCOL.md#wp-merge) | with the workplan's branch checked out, squash the workplan into the parent branch, with the message from its template; `--show` prints the message |
 | [`publish [ID]`](PROTOCOL.md#wp-publish) | push the parent branch to the remote, then each tag on its head, then delete the workplan's branches there; stops, doing nothing after it, if a push is refused; after `release`, pushes the branch and the tag |
@@ -135,6 +136,8 @@ in the protocol.
 | Command | Does |
 |---|---|
 | `list` | every workplan, in the tree or on another branch, and whether it is editable |
+| `backlog list` | the items of BACKLOG.md, in file order |
+| `backlog show ITEM` | one item, as written |
 | `show [ID]` | the workplan's goal and its tasks' states |
 | `task list [ID]`, `status [ID]` | the workplan's id and branch, the branch against the remote, when one is set, as of the last fetch, each task's state, and the next step; a workplan held only on another branch shows its committed states |
 | `task show NNNN` | the task's state and TASK.md |
@@ -158,7 +161,8 @@ or `patch add`. The reply formats are in
 [PROTOCOL.md, Replies](PROTOCOL.md#replies).
 
 ```bash
-wp new NAME --reply WORKPLAN.md         # a branch and WORKPLAN.md, committed; or -m GOAL
+wp backlog list                         # the candidate workplans
+wp new --backlog ITEM                   # a workplan from one; or: wp new NAME --reply WORKPLAN.md
 wp task gen --prompt > prompt.md        # paste into a chat
 wp task add --reply tasks.md            # its new tasks, committed
 
@@ -191,6 +195,10 @@ patch that is not applied. `wp task edit NNNN` before `wp patch gen
 NNNN` changes a task's scope. In the page, Copy prompt and Paste reply
 do the same as `--prompt` and `patch add`, beside Gen tasks and Gen
 patch.
+
+Items are added, edited and removed by hand: one edit to BACKLOG.md,
+one commit. `wp new --backlog` takes an item out. Start on the page's
+Backlog view does the same.
 
 ## Changelog
 
@@ -459,8 +467,11 @@ over a screen share while a team refines the tasks. A workplan is
 editable while its definition branch is checked out; workplans on
 other branches are shown read-only, read from their branches.
 
-The page shows the workplan's title, branch and goal, and a board with
-a column for each state. A card opens the task's TASK.md, BREAKDOWN.md,
+The header switches between two views. Board shows the workplan's
+title, branch and goal, and a column for each state. Backlog shows a
+card for each BACKLOG.md item, with a filter and Start.
+
+On the board, a task card opens the task's TASK.md, BREAKDOWN.md,
 NOTES.md and patch, rendered, with Edit and Save; its buttons are the
 steps its state allows: Gen patch, Apply, Accept, Reject. The
 header holds Gen tasks and Merge, and the merge message opens in a

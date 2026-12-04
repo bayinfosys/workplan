@@ -40,6 +40,7 @@ NOUNS = {
     "workplan": ("/api/workplan", "/api/workplan/{workplan}"),
     "task": ("/api/workplan/{workplan}/task", "/api/task/{task}"),
     "patch": (None, "/api/task/{task}/patch"),
+    "backlog": ("/api/backlog", "/api/backlog/{item}"),
 }
 
 SEGMENTS = {"task": r"[^/]+/\d{4}"}

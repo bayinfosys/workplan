@@ -1,4 +1,5 @@
-// workplan serve: the board. Calls the server through api.js; loads nothing else.
+// workplan serve: the board and the backlog. Calls the server through api.js;
+// loads nothing else.
 
 "use strict";
 
@@ -13,6 +14,11 @@ const DOCS = [["Task", "TASK.md"], ["Breakdown", "BREAKDOWN.md"], ["Notes", "NOT
 const REFRESH_MS = 5000;
 
 const view = {
+  mode: location.hash === "#backlog" ? "backlog" : "board",
+  items: [],            // the items of BACKLOG.md
+  filter: "",
+  expanded: new Set(),  // names of items showing their tasks
+  marked: null,         // the item a Depends link last pointed to
   workplans: [],
   selected: null,       // workplan id
   status: null,         // ops.status for the selected workplan
@@ -150,6 +156,12 @@ async function refresh() {
   } catch (e) {
     say(e.message, "error");
   }
+  try {
+    view.items = await api.listBacklog();
+  } catch (e) {
+    view.items = [];
+    say(e.message, "error");
+  }
   render();
 }
 
@@ -161,10 +173,29 @@ function task(id) {
 // the page
 
 function render() {
+  const backlog = view.mode === "backlog";
+  $("view-board").setAttribute("aria-pressed", String(!backlog));
+  $("view-backlog").setAttribute("aria-pressed", String(backlog));
+  $("backlog-count").textContent = view.items.length || "";
+  $("backlog").hidden = !backlog;
+  $("board").hidden = backlog;
+  $("picker").parentElement.hidden = backlog;
   renderPicker();
   renderPlan();
+  if (backlog) {
+    $("plan").hidden = true;
+    renderBacklog();
+    return;
+  }
   renderBoard();
   if (view.panel && !view.editing) renderPanel();
+}
+
+function show(mode) {
+  view.mode = mode;
+  history.replaceState(null, "", location.search + (mode === "backlog" ? "#backlog" : ""));
+  if (mode === "backlog") closePanel();
+  render();
 }
 
 function renderPicker() {
@@ -220,6 +251,7 @@ function renderBoard() {
   if (!s) return;
   const board = $("board");
   board.innerHTML = "";
+  board.style.gridTemplateColumns = "";
   if (!s.tasks.length) {
     board.innerHTML = '<p class="notice">No tasks yet. ' + (s.editable
       ? "Gen tasks has the agent write them from WORKPLAN.md."
@@ -249,6 +281,85 @@ function renderBoard() {
     board.append(column);
   }
   board.style.gridTemplateColumns = widths.join(" ");
+}
+
+// ---------------------------------------------------------------------------
+// the backlog: a card per item of BACKLOG.md, read-only, with Start
+
+function renderBacklog() {
+  const cards = $("backlog-cards");
+  cards.innerHTML = "";
+  const words = view.filter.toLowerCase();
+  const shown = view.items.filter((i) => !words
+    || [i.title, i.goal, ...i.tasks].join(" ").toLowerCase().includes(words));
+  if (!shown.length) {
+    cards.innerHTML = '<p class="notice">' + (view.items.length
+      ? "No item matches the filter." : "BACKLOG.md holds no items.") + "</p>";
+    return;
+  }
+  for (const i of shown) cards.append(itemCard(i));
+}
+
+function itemCard(i) {
+  const card = document.createElement("article");
+  card.className = "item" + (view.marked === i.name ? " marked" : "");
+  card.id = "item-" + i.name;
+  const open = view.expanded.has(i.name);
+  const count = i.tasks.length + (i.tasks.length === 1 ? " task" : " tasks");
+  card.innerHTML = "<h2>" + esc(i.title) + "</h2>"
+    + '<p class="goal">' + inline(i.goal) + "</p>"
+    + (open ? "<ul>" + i.tasks.map((t) => "<li>" + inline(t) + "</li>").join("") + "</ul>" : "");
+  const foot = document.createElement("div");
+  foot.className = "item-foot";
+  const toggle = button(open ? "Hide tasks" : count, true, () => {
+    if (open) view.expanded.delete(i.name); else view.expanded.add(i.name);
+    renderBacklog();
+  });
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.disabled = !i.tasks.length;
+  foot.append(toggle);
+  if (i.depends.length) {
+    const after = document.createElement("span");
+    after.className = "after";
+    after.append("Depends: ");
+    i.depends.forEach((name, n) => {
+      const link = document.createElement("a");
+      link.href = "#item-" + name;
+      link.textContent = name;
+      link.addEventListener("click", (e) => { e.preventDefault(); markItem(name); });
+      after.append(...(n ? [", ", link] : [link]));
+    });
+    foot.append(after);
+  }
+  const start = button("Start", false, () => startItem(i.name));
+  start.disabled = view.busy;
+  foot.append(start);
+  card.append(foot);
+  return card;
+}
+
+function markItem(name) {
+  view.marked = name;
+  if (view.filter && !view.items.some((i) => i.name === name && [i.title, i.goal, ...i.tasks]
+      .join(" ").toLowerCase().includes(view.filter.toLowerCase()))) {
+    view.filter = $("backlog-filter").value = "";
+  }
+  renderBacklog();
+  const card = $("item-" + name);
+  if (card) card.scrollIntoView({block: "center"});
+  else say("No item " + name + " in BACKLOG.md.", "error");
+}
+
+async function startItem(name) {
+  const ok = await ask("Start " + name + "?",
+    "Creates a workplan named " + name + " on a new branch from master, with the item's goal "
+    + "and tasks in WORKPLAN.md. The item leaves BACKLOG.md in the same commit.", "Start");
+  if (!ok) return;
+  await operation("Starting " + name, () => api.addWorkplan({backlog: name}), (d) => {
+    view.selected = d.workplan;
+    show("board");
+    return "Created " + d.workplan + " on " + d.branch + ".";
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -439,7 +550,7 @@ $("plan-dialog").addEventListener("close", () => {
   const form = $("plan-form");
   const name = form.elements.name.value.trim();
   const goal = form.elements.goal.value.trim();
-  operation("Creating workplan " + name, () => api.addWorkplan(name, goal), (d) => {
+  operation("Creating workplan " + name, () => api.addWorkplan({name, goal}), (d) => {
     view.selected = d.workplan;
     return "Created " + d.workplan + " on " + d.branch + ".";
   });
@@ -541,6 +652,12 @@ $("picker").addEventListener("change", (e) => {
   refresh();
 });
 $("new-plan").addEventListener("click", newPlan);
+$("view-board").addEventListener("click", () => show("board"));
+$("view-backlog").addEventListener("click", () => show("backlog"));
+$("backlog-filter").addEventListener("input", (e) => {
+  view.filter = e.target.value;
+  renderBacklog();
+});
 $("open-plan").addEventListener("click", openPlan);
 $("add-task").addEventListener("click", newTask);
 $("task-prompt").addEventListener("click", () =>
