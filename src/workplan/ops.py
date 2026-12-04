@@ -27,6 +27,7 @@ GITIGNORE = (
 DOCUMENT = re.compile(r"WORKPLAN\.md|\d{4}/(?:TASK|BREAKDOWN|NOTES)\.md")
 
 CHANGE_PLACEHOLDER = "<The change, in a sentence or two.>"
+INTENT_PLACEHOLDER = "<The kind of work and its effect, in one sentence.>"
 GOAL_PLACEHOLDER = "<What is true when this workplan reaches master, in a few sentences.>"
 
 HOOK_MARK = "# installed by workplan"
@@ -116,7 +117,7 @@ def plan(name: str, master: str, goal: str | None = None, today: str | None = No
     start = master_ref(master)
 
     rendered = plans.render("documents", "WORKPLAN.md", id=wid,
-                                title=name.replace("-", " "),
+                                title=name.replace("-", " "), intent=INTENT_PLACEHOLDER,
                                 goal=" ".join(goal.split()) if goal else GOAL_PLACEHOLDER)
     if text is not None:
         if m := re.search(r"^# Workplan (\S+):", text, re.M):

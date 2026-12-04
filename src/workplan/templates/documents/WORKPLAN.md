@@ -1,5 +1,7 @@
 # Workplan $id: $title
 
+$intent
+
 ## Goal
 
 $goal

@@ -7,11 +7,12 @@ The files describing the work, and the files they name:
 
 $context
 
-Break the goal in WORKPLAN.md into tasks. A task is one change,
-applied as one commit and reviewed as one diff, and needs no further
-decisions before work starts. Order the tasks so that each depends
-only on tasks before it. Hold to PRINCIPLES.md and to the decisions in
-WORKPLAN.md. Existing tasks stay as they are.
+Read the intent in WORKPLAN.md first, under its title. Break the goal
+into tasks, each within that intent. A task is one change, applied as
+one commit and reviewed as one diff, and needs no further decisions
+before work starts. Order the tasks so that each depends only on tasks
+before it. Hold to PRINCIPLES.md and to the decisions in WORKPLAN.md.
+Existing tasks stay as they are.
 
 For each new task, numbered from $next upwards, give two files.
 

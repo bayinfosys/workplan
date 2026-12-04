@@ -8,8 +8,9 @@ The files describing the work, and the files they name:
 $context
 
 Make the change TASK.md states, following BREAKDOWN.md, holding to
-PRINCIPLES.md and to the decisions in WORKPLAN.md. Change only what the
-task needs.
+PRINCIPLES.md and to the decisions in WORKPLAN.md. The change serves
+the intent stated under WORKPLAN.md's title. Change only what the task
+needs.
 
 Reply with two parts:
 

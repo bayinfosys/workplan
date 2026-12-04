@@ -498,6 +498,21 @@ the prompts are the library's:
 | prompts/patch-gen-none.md | as patch-gen.md |
 | prompts/route.md | `$branch`, `$parents`, `$subject`, `$workplan`, `$paths` |
 
+Each gen prompt carries the files that describe the work. An agent
+with tools is given their paths and reads them itself; an agent
+without tools, or a chat through `--prompt`, is given their contents,
+with the files outside `workplans/` that they name:
+
+| Prompt | Carries |
+|---|---|
+| task gen | workplans/PRINCIPLES.md, WORKPLAN.md, and each task's TASK.md, BREAKDOWN.md and NOTES.md |
+| patch gen | workplans/PRINCIPLES.md, WORKPLAN.md, and the task's TASK.md, BREAKDOWN.md and NOTES.md |
+
+PRINCIPLES.md is where a project's goals, taste and constraints reach
+the agent: every prompt that writes tasks or patches carries it.
+WORKPLAN.md's intent, under its title, sets the stage for each of
+them. A prompt's wording changes by overriding its template, as above.
+
 ## Development
 
 ```bash

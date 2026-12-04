@@ -7,10 +7,11 @@ The files describing the work:
 
 $context
 
-Read WORKPLAN.md and the code it names. Break the goal into tasks. A
-task is one change, applied as one commit and reviewed as one diff,
-and needs no further decisions before work starts. Order the tasks so
-that each depends only on tasks before it.
+Read WORKPLAN.md, its intent first, and the code it names. Break the
+goal into tasks, each within that intent. A task is one change,
+applied as one commit and reviewed as one diff, and needs no further
+decisions before work starts. Order the tasks so that each depends
+only on tasks before it.
 
 For each new task, numbered from $next upwards, write two files.
 

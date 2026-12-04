@@ -8,7 +8,8 @@ The files describing the work:
 $context
 
 Make the change TASK.md states, following BREAKDOWN.md, holding to
-workplans/PRINCIPLES.md and to the decisions in WORKPLAN.md.
+workplans/PRINCIPLES.md and to the decisions in WORKPLAN.md. The change
+serves the intent stated under WORKPLAN.md's title.
 
 - Edit files in the working directory. Do not commit, stage or change
   branches.

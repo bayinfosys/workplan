@@ -3,6 +3,8 @@
 Every task and every review holds to these.
 
 - a task makes the change it states and nothing else
+- every WORKPLAN.md states its intent in one sentence under its title:
+  the kind of work and its effect
 - every step of the protocol can be carried out by hand with git and
   an editor; PROTOCOL.md defines the protocol, and a change to a format
   or to a protocol command's git steps changes PROTOCOL.md in the same

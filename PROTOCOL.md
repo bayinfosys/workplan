@@ -63,7 +63,9 @@ workplans/              the workplan state
 ```
 
 `PRINCIPLES.md` holds project-level guidance for workplans, task
-definitions and review: taste, personas, constraints. An
+definitions and review: taste, personas, constraints. Every prompt
+that writes tasks or patches carries it, so a project's goals reach
+the agent through it. An
 implementation may keep files of its own under `workplans/`, such as
 the `workplan` command's config.toml; they have no meaning in the
 protocol.
@@ -136,12 +138,15 @@ the workplan's first commit.
 
 ### WORKPLAN.md
 
-The goal, the context needed to work in the code, the findings that
-make the work necessary, the decisions, and the tasks in order. It is
-the current accepted plan and is edited as the plan changes.
+The intent, the goal, the context needed to work in the code, the
+findings that make the work necessary, the decisions, and the tasks in
+order. It is the current accepted plan and is edited as the plan
+changes.
 
 ```markdown
 # Workplan <id>: <title>
+
+<intent>
 
 ## Goal
 ## Context
@@ -150,6 +155,11 @@ the current accepted plan and is edited as the plan changes.
 ## Tasks
 ## Dropped
 ```
+
+The intent is the paragraph between the title and `## Goal`: one
+sentence naming the kind of work, such as new commands, a fix, a
+refactoring or a protocol change, and its effect. It sets the stage
+for each reader of the workplan, and for each prompt built from it.
 
 A task line under `## Tasks` or `## Dropped` starts with the task
 number at the start of the line, followed by whitespace and a
@@ -309,7 +319,7 @@ in `workplans/templates/documents/`.
 
 | Template | Values |
 |---|---|
-| documents/WORKPLAN.md | `$id`, `$title`, `$goal` |
+| documents/WORKPLAN.md | `$id`, `$title`, `$intent`, `$goal` |
 | documents/TASK.md | `$id`, `$title`, `$depends`, `$change` |
 | documents/BREAKDOWN.md | `$id`, `$title` |
 | documents/NOTES.md | `$id`, `$title` |
@@ -532,7 +542,7 @@ WORKPLAN.md in place of the template.
 git switch     -c $b $parent
 mkdir -p workplans/$w
 cp $T/WORKPLAN.md workplans/$w/
-$EDITOR workplans/$w/WORKPLAN.md                  # replace $id, $title, $goal
+$EDITOR workplans/$w/WORKPLAN.md                  # replace $id, $title, $intent, $goal
 # from a BACKLOG.md item: remove it there, and add BACKLOG.md below
 git add        workplans/$w/WORKPLAN.md
 git commit     -m "$w workplan" -- workplans/$w/WORKPLAN.md
