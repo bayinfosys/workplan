@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.1 (2026-12-05)
+
+### Fixed
+
+- Hook input from a file (fast tests, 2026-12-05-fast-tests/0002)
+
+### Changed
+
+- The version from _version.py (fast tests, 2026-12-05-fast-tests/0000)
+- The server and the model client load on use (fast tests, 2026-12-05-fast-tests/0001)
+- The parallel runner (fast tests, 2026-12-05-fast-tests/0003)
+
 ## v0.7.0 (2026-12-05)
 
 ### Added
