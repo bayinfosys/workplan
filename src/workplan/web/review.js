@@ -107,7 +107,7 @@ function renderPlanActions(s) {
   merge.disabled = view.busy || !finished;
   merge.title = finished ? "" : "Every task must be complete or dropped first.";
   for (const b of [
-    button("Copy prompt", true, () => copyPrompt(() => api.genTaskPrompt(id))),
+    button("Copy prompt", true, () => copyPrompt(() => api.genTask(id, {prompt: true}))),
     button("Paste reply", true, () => askReply("tasks", id)),
     button("Gen tasks", false, () => operation("Generating tasks", () => api.genTask(id),
       (d) => "Generated " + d.tasks.length + " task(s); committed " + d.commit + ".")),
@@ -327,7 +327,7 @@ function produceSteps(t, number) {
     + "</code>, then the diff.</p>"
     + '<textarea id="reply-text" class="editor" rows="10" spellcheck="false"></textarea>'
     + '<p id="reply-error" class="field-error" hidden></p></div>';
-  const copy = button("Copy prompt", false, () => copyPrompt(() => api.genPatchPrompt(t.id)));
+  const copy = button("Copy prompt", false, () => copyPrompt(() => api.genPatch(t.id, {prompt: true})));
   box.querySelector(".step").append(copy);
   const reply = box.querySelector("#reply-text");
   reply.value = view.drafts[t.id] || "";
@@ -342,7 +342,7 @@ function produceSteps(t, number) {
       error.hidden = false;
       return;
     }
-    taskStep(t.id, "Adding the patch for " + number, () => api.addPatch(t.id, reply.value), (d) => {
+    taskStep(t.id, "Adding the patch for " + number, () => api.genPatch(t.id, {reply: reply.value}), (d) => {
       delete view.drafts[t.id];
       return "Patch from the reply for " + number + ": " + d.commit_msg;
     });

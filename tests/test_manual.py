@@ -43,7 +43,7 @@ class Manual(unittest.TestCase):
         planned(self.repo)
         reply = f"```diff\n{DIFF}```\n"
         self.assertEqual(self.next_line(), "next: wp patch gen 0000")
-        self.repo.wp("patch", "add", "0000", input=reply)
+        self.repo.wp("patch", "gen", "0000", "--reply", input=reply)
         self.assertEqual(self.next_line(), "next: wp patch apply 0000")
         self.repo.wp("patch", "apply", "0000")
         self.assertEqual(self.next_line(), "next: wp patch accept 0000 or wp patch reject 0000")
@@ -54,11 +54,23 @@ class Manual(unittest.TestCase):
 
     def test_status_of_a_stale_patch(self):
         planned(self.repo)
-        self.repo.wp("patch", "add", "0000", input=f"```diff\n{DIFF}```\n")
+        self.repo.wp("patch", "gen", "0000", "--reply", input=f"```diff\n{DIFF}```\n")
         self.repo.write("app.txt", "hi\n")
         self.repo.commit_all("by hand")
         self.assertEqual(self.state("0000"), "stale")
         self.assertEqual(self.next_line(), "next: wp patch drop 0000 && wp patch gen 0000")
+
+    def test_prompt_and_reply_are_one_or_the_other(self):
+        planned(self.repo)
+        for words in (("task", "gen"), ("patch", "gen", "0000")):
+            result = self.repo.wp(*words, "--prompt", "--reply", "-", input="x", ok=False)
+            self.assertIn("give --prompt or --reply, not both", result.stderr)
+
+    def test_a_bare_reply_reads_standard_input(self):
+        wid = planned(self.repo)
+        out = self.repo.wp("patch", "gen", "0000", "--reply",
+                           input=f"{wid}/0000 Say goodbye\n\n```diff\n{DIFF}```\n").stdout
+        self.assertIn("by a pasted reply", out)
 
     def test_prompts_change_nothing(self):
         wid = planned(self.repo)
@@ -99,7 +111,7 @@ class Manual(unittest.TestCase):
                 "+run again\n ```\n")
         for reply in (f"{wid}/0000 Run again\n\n```diff\n{diff}```\n",
                       f"{wid}/0000 Run again\n\n{diff}"):
-            self.repo.wp("patch", "add", "0000", input=reply)
+            self.repo.wp("patch", "gen", "0000", "--reply", input=reply)
             self.assertEqual(self.repo.read(f"workplans/{wid}/0000/output.patch").count("```"), 2)
             self.assertEqual(self.state("0000"), "development")
 
@@ -109,7 +121,7 @@ class Manual(unittest.TestCase):
         self.repo.write(plan, self.repo.read(plan) + "An uncommitted line.\n")
         notes = f"workplans/{wid}/0001/NOTES.md"
         diff = (f"--- /dev/null\n+++ b/{notes}\n@@ -0,0 +1 @@\n+# Notes\n")
-        self.repo.wp("patch", "add", "0000", input=f"{wid}/0000 Notes\n\n```diff\n{diff}```\n")
+        self.repo.wp("patch", "gen", "0000", "--reply", input=f"{wid}/0000 Notes\n\n```diff\n{diff}```\n")
         patch = self.repo.read(f"workplans/{wid}/0000/output.patch")
         self.assertIn(f"+++ b/{notes}", patch)
         self.assertNotIn("WORKPLAN.md", patch)
@@ -120,7 +132,7 @@ class Manual(unittest.TestCase):
 
     def test_add_patch_refuses_a_reply_for_another_task(self):
         wid = planned(self.repo, tasks=2)
-        result = self.repo.wp("patch", "add", "0000", ok=False,
+        result = self.repo.wp("patch", "gen", "0000", "--reply", ok=False,
                               input=f"{wid}/0001 Say goodbye\n\n```diff\n{DIFF}```\n")
         self.assertIn(f"the reply is for {wid}/0001, not {wid}/0000", result.stderr)
         self.assertFalse((self.repo.path / f"workplans/{wid}/0000/output.patch").exists())
@@ -132,7 +144,7 @@ class Manual(unittest.TestCase):
         self.repo.commit_all("log")
         diff = ("--- a/log.txt\n+++ b/log.txt\n@@ -1,2 +1,3 @@\n"
                 f" {wid}/0000 was planned\n {wid}/0001 is next\n+done\n")
-        out = self.repo.wp("patch", "add", "0000", input=f"Here is the patch.\n\n{diff}")
+        out = self.repo.wp("patch", "gen", "0000", "--reply", input=f"Here is the patch.\n\n{diff}")
         self.assertIn("written from TASK.md's title", out.stderr + out.stdout)
         self.assertEqual(self.repo.read(f"workplans/{wid}/0000/COMMIT_MSG"),
                          f"{wid}/0000 Task number 0\n")
@@ -140,12 +152,12 @@ class Manual(unittest.TestCase):
     def test_add_patch(self):
         wid = planned(self.repo)
         reply = f"Here it is.\n\n{wid}/0000 Say goodbye\n\n```diff\n{DIFF}```\n"
-        out = self.repo.wp("patch", "add", "0000", input=reply).stdout
+        out = self.repo.wp("patch", "gen", "0000", "--reply", input=reply).stdout
         self.assertIn("by a pasted reply", out)
         self.assertIn("the tree is unchanged\n\nnext:\n  wp patch show 0000\n"
                       "  wp patch apply 0000\n  wp patch accept 0000", out)
         self.repo.wp("patch", "drop", "0000")
-        data = json.loads(self.repo.wp("patch", "add", "0000", "--json", input=reply).stdout)
+        data = json.loads(self.repo.wp("patch", "gen", "0000", "--reply", "--json", input=reply).stdout)
         self.assertEqual(data["next"], ["wp patch show 0000", "wp patch apply 0000",
                                         "wp patch accept 0000"])
         self.assertEqual(self.repo.read(f"workplans/{wid}/0000/COMMIT_MSG"),
@@ -156,16 +168,16 @@ class Manual(unittest.TestCase):
 
         file = Path(self.tmp.name) / "reply.txt"
         file.write_text(reply)
-        self.repo.wp("patch", "add", "0000", str(file))
+        self.repo.wp("patch", "gen", "0000", "--reply", str(file))
         self.repo.wp("patch", "accept", "0000")
         self.assertEqual(self.repo.read("app.txt"), "hello\ngoodbye\n")
 
     def test_add_patch_refusals(self):
         wid = planned(self.repo)
-        result = self.repo.wp("patch", "add", "0000", input="No diff at all.\n", ok=False)
+        result = self.repo.wp("patch", "gen", "0000", "--reply", input="No diff at all.\n", ok=False)
         self.assertIn("no unified diff", result.stderr)
         wrong = DIFF.replace(" hello", " not the content")
-        result = self.repo.wp("patch", "add", "0000", input=f"```diff\n{wrong}```\n", ok=False)
+        result = self.repo.wp("patch", "gen", "0000", "--reply", input=f"```diff\n{wrong}```\n", ok=False)
         self.assertIn("did not apply", result.stderr)
         self.assertFalse((self.repo.path / f"workplans/{wid}/0000/output.patch").exists())
         self.assertEqual(self.repo.git("worktree", "list").count("\n"), 0)
@@ -177,7 +189,7 @@ class Manual(unittest.TestCase):
                  f"===== workplans/{wid}/0001/BREAKDOWN.md =====\n# Breakdown\n\n1. A step.\n")
         file = Path(self.tmp.name) / "tasks.txt"
         file.write_text(reply)
-        out = self.repo.wp("task", "add", "--reply", str(file)).stdout
+        out = self.repo.wp("task", "gen", "--reply", str(file)).stdout
         self.assertEqual(out.strip().splitlines()[0], f"added {wid}/0001")
         self.assertEqual(self.repo.git("log", "-1", "--format=%s"), f"{wid} define tasks")
         self.assertTrue(self.repo.read(f"workplans/{wid}/0000/TASK.md").startswith("# Task number 0"))
@@ -185,7 +197,7 @@ class Manual(unittest.TestCase):
         self.assertEqual(self.state("0001"), "refinement")
         self.assertEqual(self.repo.git("status", "--porcelain"), "")
 
-        result = self.repo.wp("task", "add", "--reply", "-", input="nothing useful\n", ok=False)
+        result = self.repo.wp("task", "gen", "--reply", "-", input="nothing useful\n", ok=False)
         self.assertIn("no new task", result.stderr)
 
 

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from workplan import __version__, agent, config, git, hooks, ops, plans, route, serve
+from workplan import reply as replies
 from workplan.git import Fail
 from workplan.registry import Flag, Positional, Registry
 
@@ -61,23 +62,13 @@ def run_hook(ctx: Context, name: str, command, args: dict, result) -> None:
 registry.hooks = run_hook
 
 
-def read_reply(ctx: Context, reply: str | None) -> str:
-    """A pasted reply: on the CLI, the file named, or standard input when
-    none is; over HTTP, the text itself. A request never names a file."""
-    if not ctx.interactive:
-        if not reply:
-            raise Fail("the reply is empty")
-        return reply
-    if reply and reply != "-":
-        try:
-            return open(reply).read()
-        except OSError as e:
-            raise Fail(f"{reply}: {e.strerror}") from e
-    return sys.stdin.read()
-
-
 # ---------------------------------------------------------------------------
 # rendering
+
+REPLY = Flag("a chat's reply, in the reply format: a file, or standard input when the "
+             "file is left out or is -", bare="-", metavar="FILE")
+PROMPT = Flag("print the prompt for a chat, in the prompt format; change nothing")
+
 
 def lines(items: list[str]) -> str:
     return "\n".join(items)
@@ -225,13 +216,14 @@ def cmd_new_workplan(ctx, *, name: Annotated[str, Positional(
                          optional=True)] = None,
                      goal: Annotated[str, Flag("the goal; skips the editor", short="-m")] = None,
                      reply: Annotated[str, Flag("a whole WORKPLAN.md, from a chat or a file; "
-                                                "- reads standard input")] = None,
+                                                "standard input when left out or -",
+                                                bare="-", metavar="FILE")] = None,
                      backlog: Annotated[str, Flag("start from this BACKLOG.md item, which "
                                                   "leaves BACKLOG.md")] = None):
     if goal and reply:
         raise Fail("give a goal or a reply, not both")
     if reply is not None:
-        return ops.plan(name, ctx.master, text=read_reply(ctx, reply), item=backlog)
+        return ops.plan(name, ctx.master, text=replies.read(reply, ctx.interactive), item=backlog)
     if not goal and not backlog and not ctx.interactive:
         raise Fail("a new workplan needs a goal")
     return ops.plan(name, ctx.master, goal=goal, item=backlog)
@@ -304,29 +296,30 @@ def cmd_show_task(ctx, *, task: TASK):
 
 @registry.command(help="the next task, from its templates; the editor opens on TASK.md; "
                        "it is committed",
-                  render=lambda r: lines([*(f"added {t}" for t in r["tasks"]), committed(r)])
-                  if "tasks" in r else f"{r['task']}: listed in {r['listed']}\n"
+                  render=lambda r: f"{r['task']}: listed in {r['listed']}\n"
                   + lines([*(f"created {p}" for p in r["created"]), committed(r)]), protocol=True)
 def cmd_add_task(ctx, *, title: Annotated[str, Positional("TITLE", "the task's title",
                                                          optional=True, many=True)] = None,
                  workplan: Annotated[str, Flag("the workplan; the current one when left out")] = None,
                  depend: Annotated[list[str], Flag("a task it depends on; repeat for more")] = None,
-                 change: Annotated[str, Flag("the change; skips the editor", short="-m")] = None,
-                 reply: Annotated[str, Flag("a task gen reply from a chat: a file, or - for "
-                                            "standard input; its new tasks are added")] = None):
+                 change: Annotated[str, Flag("the change; skips the editor", short="-m")] = None):
     wid = plans.workplan_id(workplan)
-    if reply is not None:
-        return agent.add_tasks(wid, read_reply(ctx, reply))
     return ops.add_task(wid, title, depend, change, edit=change is None and ctx.interactive)
 
 
-@registry.command(help="the agent writes the tasks; WORKPLAN.md and the tasks are committed",
-                  render=lambda r: r["prompt"] if "prompt" in r else render_gen_task(r),
+@registry.command(help="the tasks, from the agent, or a chat's reply; with --prompt, the "
+                       "prompt for a chat; WORKPLAN.md and the tasks are committed",
+                  render=lambda r: r["prompt"] if "prompt" in r else render_gen_task(r)
+                  if "agent" in r else lines([*(f"added {t}" for t in r["tasks"]), committed(r)]),
                   protocol=True)
-def cmd_gen_task(ctx, *, workplan: WORKPLAN = None,
-                 prompt: Annotated[bool, Flag("print the prompt for a chat; change nothing")] = False):
+def cmd_gen_task(ctx, *, workplan: WORKPLAN = None, prompt: Annotated[bool, PROMPT] = False,
+                 reply: Annotated[str, REPLY] = None):
+    if prompt and reply is not None:
+        raise Fail("give --prompt or --reply, not both")
     if prompt:
         return agent.prompt("task-gen", workplan)
+    if reply is not None:
+        return agent.add_tasks(plans.workplan_id(workplan), replies.read(reply, ctx.interactive))
     return agent.gen_task(workplan, ctx.cfg)
 
 
@@ -362,21 +355,18 @@ def cmd_show_patch(ctx, *, task: TASK):
     return ops.review(task, ctx.master)
 
 
-@registry.command(help="a reply from a chat becomes output.patch and COMMIT_MSG",
-                  render=render_gen_patch, protocol=True)
-def cmd_add_patch(ctx, *, task: TASK,
-                  reply: Annotated[str, Positional("FILE", "the reply; standard input when "
-                                                   "left out", optional=True)] = None):
-    return agent.add_patch(task, read_reply(ctx, reply), ctx.cfg)
-
-
-@registry.command(help="the agent writes output.patch and COMMIT_MSG",
+@registry.command(help="output.patch and COMMIT_MSG, from the agent, or a chat's reply; "
+                       "with --prompt, the prompt for a chat",
                   render=lambda r: r["prompt"] if "prompt" in r else render_gen_patch(r),
                   protocol=True)
-def cmd_gen_patch(ctx, *, task: TASK,
-                  prompt: Annotated[bool, Flag("print the prompt for a chat; change nothing")] = False):
+def cmd_gen_patch(ctx, *, task: TASK, prompt: Annotated[bool, PROMPT] = False,
+                  reply: Annotated[str, REPLY] = None):
+    if prompt and reply is not None:
+        raise Fail("give --prompt or --reply, not both")
     if prompt:
         return agent.prompt("patch-gen", task)
+    if reply is not None:
+        return agent.add_patch(task, replies.read(reply, ctx.interactive), ctx.cfg)
     return agent.gen_patch(task, ctx.cfg)
 
 

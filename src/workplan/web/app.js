@@ -491,7 +491,7 @@ function renderTaskActions(t) {
   offer("Gen patch", api.genPatch, ["refinement", "stale", "development"],
         (d) => "Patch generated for " + number + ": " + d.commit_msg);
   if (["refinement", "stale", "development"].includes(t.state)) {
-    const copy = button("Copy prompt", true, () => copyPrompt(() => api.genPatchPrompt(id)));
+    const copy = button("Copy prompt", true, () => copyPrompt(() => api.genPatch(id, {prompt: true})));
     const paste = button("Paste reply", true, () => askReply("patch", id));
     copy.disabled = paste.disabled = view.busy;
     actions.prepend(copy, paste);
@@ -638,10 +638,10 @@ $("reply-dialog").addEventListener("close", () => {
   const reply = $("reply-form").elements.reply.value;
   const target = replyFor;
   if (target.kind === "patch") {
-    operation("Using the reply", () => api.addPatch(target.task, reply),
+    operation("Using the reply", () => api.genPatch(target.task, {reply}),
       (d) => "Patch from the reply for " + target.task.split("/")[1] + ": " + d.commit_msg);
   } else {
-    operation("Using the reply", () => api.addTaskReply(target.workplan, reply),
+    operation("Using the reply", () => api.genTask(target.workplan, {reply}),
       (d) => "Added " + d.tasks.length + " task(s) from the reply.");
   }
 });
@@ -693,7 +693,7 @@ $("backlog-filter").addEventListener("input", (e) => {
 $("open-plan").addEventListener("click", openPlan);
 $("add-task").addEventListener("click", newTask);
 $("task-prompt").addEventListener("click", () =>
-  copyPrompt(() => api.genTaskPrompt(view.status.workplan)));
+  copyPrompt(() => api.genTask(view.status.workplan, {prompt: true})));
 $("task-reply").addEventListener("click", () => askReply("tasks", view.status.workplan));
 $("panel-close").addEventListener("click", closePanel);
 $("merge").addEventListener("click", startMerge);

@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Callable
 
 from workplan import git, llm, ops, plans
+from workplan import reply as replies
 from workplan.git import Fail
 from workplan.plans import commit_for
 
@@ -90,10 +91,10 @@ def context(files: list[Path], workdir: Path, embed: bool) -> str:
     for path in [*files, *named_files(texts, workdir)]:
         text = (workdir / path).read_text(errors="replace")
         if size + len(text) > CONTEXT_LIMIT:
-            blocks.append(f"===== {path} (left out: context limit) =====")
+            blocks.append(replies.omitted(path, "context limit"))
             continue
         size += len(text)
-        blocks.append(f"===== {path} =====\n{text.rstrip()}\n")
+        blocks.append(replies.block(path, text))
     return "\n".join(blocks)
 
 
@@ -180,7 +181,7 @@ def prompt(action: str, target: str | None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# patch gen, and patch add with a reply
+# patch gen, by the agent or from a reply
 # ---------------------------------------------------------------------------
 
 def patch_task(task: str) -> str:
@@ -339,52 +340,16 @@ def _need_plan(wid: str) -> Path:
 # adapters
 # ---------------------------------------------------------------------------
 
-FENCE = re.compile(r"^```(?:diff|patch)?[ \t]*\n(.*?)^```", re.S | re.M)
-FILE_HEADER = re.compile(r"^=====\s*(\S+)\s*=====\s*$", re.M)
-
-
-def parse_patch(reply: str, tid: str) -> tuple[str, str]:
-    """The commit message line and the diff in a reply. The line is the
-    first before the diff that starts with a task id of the workplan; it
-    may name another task, which use_patch refuses."""
-    patch, start = "", len(reply)
-    for m in FENCE.finditer(reply):
-        if re.search(r"^(diff --git|--- )", m[1], re.M):
-            patch, start = m[1], m.start()
-            break
-    if not patch:
-        m = re.search(r"^(diff --git|--- )", reply, re.M)
-        patch, start = (reply[m.start():], m.start()) if m else ("", start)
-    if patch and not patch.endswith("\n"):
-        patch += "\n"
-
-    message = ""
-    wid = tid.rsplit("/", 1)[0]
-    for line in reply[:start].splitlines():
-        line = line.strip().strip("`")
-        line = re.sub(r"^(COMMIT_MSG|Commit message)\s*:\s*", "", line, flags=re.I)
-        if re.match(rf"{re.escape(wid)}/\d{{4}} ", line):
-            message = line
-            break
-    return message, patch
-
-
 def parse_files(reply: str, wid: str) -> dict[str, str]:
     """Task files in a reply, keyed by path; other paths are ignored."""
     allowed = re.compile(rf"^{re.escape(str(plans.ROOT))}/{re.escape(wid)}/\d{{4}}/"
                          r"(TASK|BREAKDOWN|NOTES)\.md$")
-    parts = FILE_HEADER.split(reply)
-    files = {}
-    for path, body in zip(parts[1::2], parts[2::2]):
-        if allowed.match(path):
-            body = re.sub(r"^\s*```[a-z]*\n|\n```\s*$", "", body.strip("\n"))
-            files[path] = body.strip("\n") + "\n"
-    return files
+    return {path: body for path, body in replies.files(reply).items() if allowed.match(path)}
 
 
 def use_patch(reply: str, workdir: Path, tid: str) -> str:
     """Apply the reply's diff; return an error, or empty on success."""
-    message, patch = parse_patch(reply, tid)
+    message, patch = replies.patch(reply, tid)
     if message and not message.startswith(f"{tid} "):
         return f"the reply is for {message.split()[0]}, not {tid}"
     if not patch:
@@ -415,7 +380,7 @@ def use_files(reply: str, workdir: Path, wid: str) -> str:
 
 NO_AGENT = ("no agent configured: set agent.name to claude-code or codex, or agent.model and "
             "llm.api_base for the none agent, in workplans/config.toml; or run with --prompt, "
-            "paste the prompt into a chat, and give its reply to task add --reply or patch add")
+            "paste the prompt into a chat, and give its reply to task gen --reply or patch gen --reply")
 
 
 def run_none(workdir: Path, prompt: str, cfg: dict, action: str, target: str) -> str:

@@ -86,7 +86,7 @@ class Hooks(unittest.TestCase):
         diff = self.repo.git("diff")
         self.repo.git("checkout", "-q", "--", "app.txt")
         reply = f"{wid}/0000 Say goodbye\n\n```diff\n{diff}\n```\n"
-        self.repo.wp("patch", "add", "0000", input=reply)
+        self.repo.wp("patch", "gen", "0000", "--reply", input=reply)
         hook = f'echo "$WP_TASK|$WP_WORKPLAN|$WP_COMMIT" > {self.out}'
         self.repo.wp("patch", "accept", "0000", env={"WORKPLAN_HOOK_POST_PATCH_ACCEPT": hook})
         commit = self.repo.git("rev-parse", "--short", "HEAD")

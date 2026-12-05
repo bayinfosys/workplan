@@ -128,11 +128,11 @@ class Serve(unittest.TestCase):
         self.start()
         prompt = self.ok(f"/api/task/{tid}/patch/gen", {"prompt": True})["prompt"]
         self.assertIn(f"===== workplans/{tid}/TASK.md =====", prompt)
-        code, reply = self.call(f"/api/task/{tid}/patch", {"reply": "/etc/passwd"})
+        code, reply = self.call(f"/api/task/{tid}/patch/gen", {"reply": "/etc/passwd"})
         self.assertEqual(code, 400)
         self.assertIn("no unified diff", reply["error"])
         diff = "--- a/app.txt\n+++ b/app.txt\n@@ -1 +1,2 @@\n hello\n+goodbye\n"
-        self.ok(f"/api/task/{tid}/patch", {"reply": f"{tid} Say goodbye\n\n```diff\n{diff}```\n"})
+        self.ok(f"/api/task/{tid}/patch/gen", {"reply": f"{tid} Say goodbye\n\n```diff\n{diff}```\n"})
         states = [t["state"] for t in self.ok(f"/api/workplan/{wid}/task")["tasks"]]
         self.assertEqual(states, ["development"])
 

@@ -37,11 +37,10 @@ const api = (() => {
     showTask: (id) => request("GET", "/api/task/" + task(id)),
     addTask: (id, title, depend) =>
       request("POST", "/api/workplan/" + one(id) + "/task", {title, depend}),
-    addTaskReply: (id, reply) =>
-      request("POST", "/api/workplan/" + one(id) + "/task", {reply}),
-    genTask: (id) => request("POST", "/api/workplan/" + one(id) + "/task/gen", {}),
-    genTaskPrompt: (id) =>
-      request("POST", "/api/workplan/" + one(id) + "/task/gen", {prompt: true}),
+    // The gen routes: the agent, or {prompt: true} for a chat's prompt, or
+    // {reply} for a chat's reply.
+    genTask: (id, options = {}) =>
+      request("POST", "/api/workplan/" + one(id) + "/task/gen", options),
     dropTask: (id) => request("DELETE", "/api/task/" + task(id)),
     editTask: (id, doc, text) => request("PUT", "/api/task/" + task(id) + "/" + one(doc), {text}),
 
@@ -49,10 +48,8 @@ const api = (() => {
     showBacklog: (name) => request("GET", "/api/backlog/" + one(name)),
 
     showPatch: (id) => request("GET", "/api/task/" + task(id) + "/patch"),
-    addPatch: (id, reply) => request("POST", "/api/task/" + task(id) + "/patch", {reply}),
-    genPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/gen", {}),
-    genPatchPrompt: (id) =>
-      request("POST", "/api/task/" + task(id) + "/patch/gen", {prompt: true}),
+    genPatch: (id, options = {}) =>
+      request("POST", "/api/task/" + task(id) + "/patch/gen", options),
     applyPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/apply", {}),
     acceptPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/accept", {}),
     dropPatch: (id) => request("DELETE", "/api/task/" + task(id) + "/patch"),

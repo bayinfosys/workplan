@@ -137,7 +137,7 @@ class NoAgent(unittest.TestCase):
             result = self.repo.wp(*args, ok=False, env=env)
             self.assertIn("no agent configured: set agent.name to claude-code or codex",
                           result.stderr)
-            self.assertIn("task add --reply or patch add", result.stderr)
+            self.assertIn("task gen --reply or patch gen --reply", result.stderr)
 
 
 if __name__ == "__main__":

@@ -100,8 +100,8 @@ existing document.
 
 Every command that changes a document commits it, on the checked-out
 branch and with nothing else that is staged: `new` as `<id> workplan`,
-`task add` as `<id> add <nnnn>`, `task add --reply` as
-`<id> define tasks`, and `edit` and `task edit` as
+`task add` as `<id> add <nnnn>`, `task gen` as `<id> define tasks`,
+and `edit` and `task edit` as
 `<id> edit <document>`. An edit that changes nothing commits nothing.
 
 Every command also runs under its full name, `workplan`.
@@ -119,12 +119,10 @@ links to its git commands in PROTOCOL.md.
 | [`publish [ID]`](PROTOCOL.md#wp-publish) | push the parent branch to the remote, then each tag on its head, then delete the workplan's branches there; stops, doing nothing after it, if a push is refused; after `release`, pushes the branch and the tag |
 | [`release VERSION [--show]`](PROTOCOL.md#wp-release) | write the changelog section for VERSION under the title of CHANGELOG.md, commit it as `release VERSION` and tag that commit VERSION; refuses unless the parent branch is checked out with no changes to tracked files, VERSION is a new tag, and a workplan was merged since the latest tag; `--show` prints the section |
 | [`task add TITLE [--depend N] [-m CHANGE]`](PROTOCOL.md#wp-task-add) | the next task's TASK.md and BREAKDOWN.md from their templates, and its line in WORKPLAN.md; the editor opens on TASK.md; commit |
-| `task add --reply FILE` | the new tasks in a `task gen` reply from a chat; `-` reads standard input; commit |
-| [`task gen [ID] [--prompt]`](PROTOCOL.md#wp-task-gen) | the agent writes each new task's TASK.md and BREAKDOWN.md; they are listed in WORKPLAN.md and committed with it; `--prompt` prints the prompt for a chat |
+| [`task gen [ID] [--prompt \| --reply [FILE]]`](PROTOCOL.md#wp-task-gen) | the new tasks, from the agent or from a chat's reply, listed in WORKPLAN.md and committed with it; `--prompt` prints the prompt for the chat |
 | [`task edit NNNN [--doc NAME]`](PROTOCOL.md#wp-task-edit) | TASK.md, BREAKDOWN.md or NOTES.md in the editor; commit |
 | [`task drop NNNN`](PROTOCOL.md#wp-task-drop) | move the task to `## Dropped` in WORKPLAN.md and commit WORKPLAN.md |
-| [`patch add NNNN [FILE]`](PROTOCOL.md#wp-patch-add) | a reply from a chat, with its commit message line and diff, becomes output.patch and COMMIT_MSG; standard input when FILE is left out |
-| [`patch gen NNNN [--prompt]`](PROTOCOL.md#wp-patch-gen) | the agent writes output.patch and COMMIT_MSG; `--prompt` prints the prompt for a chat |
+| [`patch gen NNNN [--prompt \| --reply [FILE]]`](PROTOCOL.md#wp-patch-gen) | output.patch and COMMIT_MSG, from the agent or from a chat's reply; `--prompt` prints the prompt for the chat |
 | [`patch apply NNNN`](PROTOCOL.md#wp-patch-apply) | stage the patch in the tree and the index |
 | [`patch accept NNNN`](PROTOCOL.md#wp-patch-accept) | commit the patch with COMMIT_MSG, together with the task's directory and WORKPLAN.md; names any other staged path it commits |
 | [`patch reject NNNN`](PROTOCOL.md#wp-patch-reject) | take an applied patch back out |
@@ -154,22 +152,23 @@ command takes `--json` to print its result as JSON.
 
 The work runs as three loops, one inside the next: a workplan holds
 tasks, and each task goes round its patch until the check passes.
-With no agent configured, any chat does the agent's work: `--prompt`
-prints the prompt the `none` agent would send, with the files it
-names; paste it into a chat, and give the reply back with `--reply`
-or `patch add`. The reply formats are in
+Any chat can do the agent's work. `--prompt` prints one stream: the
+instructions and the files they name. Paste it into the chat.
+`--reply` reads the chat's answer back: task files under their path
+lines, or a commit message line and a diff. With no file, `--reply`
+reads standard input. The formats are in
 [PROTOCOL.md, Replies](PROTOCOL.md#replies).
 
 ```bash
 wp backlog list                         # the candidate workplans
 wp new --backlog ITEM                   # a workplan from one; or: wp new NAME --reply WORKPLAN.md
 wp task gen --prompt > prompt.md        # paste into a chat
-wp task add --reply tasks.md            # its new tasks, committed
+wp task gen --reply tasks.md            # its new tasks, committed
 
 # each round
 wp status                               # each task's state; next: the step to take
 wp patch gen NNNN --prompt > prompt.md  # paste into a chat
-wp patch add NNNN reply.md              # output.patch and COMMIT_MSG; the tree is unchanged
+wp patch gen NNNN --reply reply.md      # output.patch and COMMIT_MSG; the tree is unchanged
 wp patch show NNNN                      # read the diff
 wp patch apply NNNN                     # staged; post-patch-apply runs the check
 wp patch accept NNNN                    # committed with the task's files
@@ -177,7 +176,7 @@ wp patch accept NNNN                    # committed with the task's files
 # when the check fails
 wp patch reject NNNN                    # the patch comes back out
 wp task edit NNNN --doc NOTES.md        # the check's output
-wp patch gen NNNN                       # NOTES.md goes with the task; with a chat, --prompt and patch add
+wp patch gen NNNN                       # NOTES.md goes with the task; or --prompt, then --reply
 wp patch apply NNNN                     # the check runs again
 
 # when every task is complete
@@ -185,15 +184,15 @@ wp merge                                # one squash commit on the parent branch
 wp publish                              # push the parent branch, delete the workplan's branches
 ```
 
-`patch add` applies the reply's diff to the head of the workplan's
-branch in a separate worktree, and refuses a reply with no diff or one
-that does not apply. It and `patch gen` leave the tree unchanged, and
-print the next steps. `patch apply` stages the patch and runs the
+`patch gen --reply` applies the reply's diff to the head of the
+workplan's branch in a separate worktree. It refuses a reply with no
+diff, or one that does not apply. `patch gen` leaves the tree
+unchanged, and prints the next steps. `patch apply` stages the patch and runs the
 `post-patch-apply` hook (Hooks); a hook that fails leaves the patch
 applied, in `testing`, for `patch reject`. `patch drop` discards a
 patch that is not applied. `wp task edit NNNN` before `wp patch gen
 NNNN` changes a task's scope. In the page, Copy prompt and Paste reply
-do the same as `--prompt` and `patch add`, beside Gen tasks and Gen
+do the same as `--prompt` and `--reply`, beside Gen tasks and Gen
 patch.
 
 Items are added, edited and removed by hand: one edit to BACKLOG.md,

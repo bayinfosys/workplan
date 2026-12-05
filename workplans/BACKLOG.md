@@ -364,21 +364,6 @@ their evidence and open until a resolution is written beside them.
   command that prints one
 - the protocol version is stated apart from the package version
 
-## Reply format
-
-One module reads and writes the reply format, and every command that
-takes or prints a reply uses it.
-
-- src/workplan/reply.py: FILE_HEADER, the block writer in
-  `agent.context()` and `commands.read_reply`
-- round-trip tests: files written as a reply and parsed back are the
-  same files
-- `patch add NNNN --reply [FILE]` in place of the FILE argument
-- reuse, modularity and testability recorded in the workplan's
-  Decisions
-
-Depends: issue-protocol
-
 ## Issue commands
 
 The `wp issue` commands report, list, show and resolve issues.
@@ -396,7 +381,7 @@ The `wp issue` commands report, list, show and resolve issues.
   `issue add ID --reply` with ISSUE.md untouched, or reported as a new
   issue
 
-Depends: issue-protocol, reply-format
+Depends: issue-protocol
 
 ## Context build
 
@@ -415,7 +400,7 @@ references, for an agent or a chat.
 - GETTING_STARTED.md: the round trip with a chat, `context build
   --reply` out and `--reply` back
 
-Depends: issue-protocol, reply-format
+Depends: issue-protocol
 
 ## Issues page
 

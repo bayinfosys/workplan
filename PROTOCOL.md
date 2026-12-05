@@ -241,8 +241,9 @@ A change that needs a second line to describe is two tasks.
 ### Replies
 
 A reply is the text a chat or a person gives back for a task's files
-or for a patch. `wp task add --reply` reads a task reply and `wp patch
-add` reads a patch reply.
+or for a patch. `wp task gen --reply` reads a task reply and `wp patch
+gen --reply` reads a patch reply; `--prompt` on the same commands
+writes the prompt a chat answers.
 
 A task reply holds files, each after a line of its own naming its
 path between `=====` and `=====`. The paths read are
@@ -629,9 +630,7 @@ git tag        $v
 
 ## wp task add
 
-The next task from its templates, listed in WORKPLAN.md. `--reply
-FILE` writes the new tasks in a task reply (section 3, Replies) and
-commits them as `$w define tasks`.
+The next task from its templates, listed in WORKPLAN.md.
 
 ```bash
 mkdir $t
@@ -646,7 +645,9 @@ git commit     -m "$w add $n" -- $t workplans/$w/WORKPLAN.md
 
 New tasks written from WORKPLAN.md by any author, with the workplan's
 branch checked out. The `workplan` command runs an agent in a worktree
-(README.md, Agents); the protocol fixes the files it leaves.
+(README.md, Agents); the protocol fixes the files it leaves. With a
+chat, `--prompt` prints the prompt, and `--reply FILE` writes the new
+tasks in its reply (section 3, Replies).
 
 ```bash
 # write TASK.md and BREAKDOWN.md in workplans/$w/<nnnn>/ for each new task
@@ -674,23 +675,14 @@ $EDITOR workplans/$w/WORKPLAN.md                  # move its line to ## Dropped
 git commit     -m "$w drop $n" -- workplans/$w/WORKPLAN.md
 ```
 
-## wp patch add
-
-A patch reply from a chat or a person (section 3, Replies) becomes the
-task's patch. The `workplan` command applies the
-diff in a worktree and keeps the diff git produces there.
-
-```bash
-# save the reply's diff as $t/output.patch        # against the head of $b
-echo "$w/$n <what the change does>" > $t/COMMIT_MSG
-git apply      --check $t/output.patch
-```
-
 ## wp patch gen
 
 A patch produced from TASK.md and BREAKDOWN.md by any author. The
 `workplan` command runs an agent in a worktree (README.md, Agents);
-the protocol fixes the files it leaves.
+the protocol fixes the files it leaves. With a chat, `--prompt` prints
+the prompt, and `--reply FILE` takes its reply (section 3, Replies):
+the diff is applied to the head of $b in a worktree, and the diff git
+produces there is kept.
 
 ```bash
 # write $t/output.patch and $t/COMMIT_MSG         # against the head of $b

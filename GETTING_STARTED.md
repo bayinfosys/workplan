@@ -44,7 +44,7 @@ Save the chat's reply as `../reply.md`: a commit message line that
 starts with the task id, then a diff. Then:
 
 ```bash
-wp patch add 0000 ../reply.md                  # output.patch and COMMIT_MSG
+wp patch gen 0000 --reply ../reply.md          # output.patch and COMMIT_MSG
 wp patch show 0000                             # the task, its commit and the diff
 wp patch accept 0000                           # committed with the task's files
 wp merge                                       # one squash commit on main

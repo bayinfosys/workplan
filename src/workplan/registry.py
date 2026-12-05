@@ -59,6 +59,8 @@ class Positional:
 class Flag:
     help: str = ""
     short: str = ""
+    bare: str | None = None         # the value when the flag is given with no value
+    metavar: str = ""
 
 
 @dataclass
@@ -224,6 +226,10 @@ class Registry:
             elif get_origin(param.kind) is list:
                 p.add_argument(*names, dest=param.name, action="append",
                                default=param.default, help=spec.help)
+            elif spec.bare is not None:
+                p.add_argument(*names, dest=param.name, type=param.kind, nargs="?",
+                               const=spec.bare, default=param.default, help=spec.help,
+                               metavar=spec.metavar or None)
             else:
                 p.add_argument(*names, dest=param.name, type=param.kind,
                                default=param.default, help=spec.help)
