@@ -211,7 +211,7 @@ def next_steps(wid: str, tasks: list[dict]) -> list[str]:
             case "testing":
                 return [f"wp patch accept {n}", f"wp patch reject {n}"]
             case "stale":
-                return [f"wp patch drop {n} && wp patch gen {n}"]
+                return [f"wp patch reject {n} && wp patch gen {n}"]
     states = {t["state"] for t in tasks}
     return ["wp merge"] if "complete" in states and states <= {"complete", "dropped"} else []
 
@@ -533,31 +533,23 @@ def accept(task: str, master: str) -> dict:
     return {"commit": git.run("log", "-1", "--format=%h %s"), "also": also}
 
 
-def drop_patch(task: str, master: str) -> dict:
-    """Delete an unapplied patch and its COMMIT_MSG."""
+def reject(task: str, master: str) -> dict:
+    """Take an uncommitted patch away: an applied one leaves the tree
+    and the index first; then output.patch and COMMIT_MSG are deleted."""
     tid, patch = _patch(task)
     _uncommitted(tid, master)
-    if patch_applied(patch):
-        raise Fail(f"{patch}: applied; patch reject takes it out first")
+    applied = patch_applied(patch)
+    if applied:
+        if not git.ok("apply", "--index", "-R", "--check", str(patch)):
+            raise Fail(f"{patch}: the tree has edits to the patch's files; restore them first")
+        git.run("apply", "--index", "-R", str(patch))
     removed = [str(patch)]
     patch.unlink()
     msg = plans.ROOT / tid / "COMMIT_MSG"
     if msg.exists():
         msg.unlink()
         removed.append(str(msg))
-    return {"task": tid, "removed": removed}
-
-
-def reject(task: str, master: str) -> str:
-    """Take an applied, uncommitted patch back out of the tree and index."""
-    tid, patch = _patch(task)
-    _uncommitted(tid, master)
-    if not patch_applied(patch):
-        raise Fail(f"{patch}: not applied")
-    if not git.ok("apply", "--index", "-R", "--check", str(patch)):
-        raise Fail(f"{patch}: the tree has edits to the patch's files; restore them first")
-    git.run("apply", "--index", "-R", str(patch))
-    return f"{patch}: rejected"
+    return {"task": tid, "applied": applied, "removed": removed}
 
 
 # ---------------------------------------------------------------------------

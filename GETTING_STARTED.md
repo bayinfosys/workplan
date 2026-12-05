@@ -70,7 +70,7 @@ Then the agent writes the tasks and the patches, and you review:
 wp new greeting                    # the editor opens on WORKPLAN.md: goal, context, findings
 wp task gen                        # the agent writes the tasks; committed
 wp patch gen 0000                  # the agent writes output.patch and COMMIT_MSG
-wp patch show 0000                 # read it; or: wp patch drop 0000
+wp patch show 0000                 # read it; or: wp patch reject 0000
 wp patch apply 0000                # staged, for the tests; or: wp patch reject 0000
 wp patch accept 0000               # committed with the task's files
 wp merge && wp publish

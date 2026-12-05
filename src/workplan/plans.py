@@ -10,6 +10,8 @@ A task's state is derived from git history and the files alone; the
 first state in STATES that holds is the state.
 """
 
+import contextlib
+import contextvars
 import re
 from importlib import resources
 from pathlib import Path
@@ -57,12 +59,30 @@ def workplans() -> list[str]:
                   and p.name != "templates")
 
 
+GUESS = contextvars.ContextVar("guess", default=True)
+
+
+@contextlib.contextmanager
+def named_only():
+    """Within it, off a workplan branch, a workplan is named and never
+    guessed: for commands that write."""
+    token = GUESS.set(False)
+    try:
+        yield
+    finally:
+        GUESS.reset(token)
+
+
 def current_workplan() -> str:
     """The current branch's workplan, else the newest dated workplan,
-    else the only workplan."""
+    else the only workplan; off a workplan branch within named_only,
+    none."""
     branch = git.branch()
     if m := BRANCH.match(branch + "/"):
         return m[1]
+    if not GUESS.get():
+        raise Fail(f"on {branch}, a command that writes needs the workplan's id: "
+                   "ID/NNNN for a task, ID for a workplan")
     names = workplans()
     dated = [n for n in names if DATED.match(n)]
     if dated:

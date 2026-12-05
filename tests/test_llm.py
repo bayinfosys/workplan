@@ -1,4 +1,4 @@
-"""The none agent and the route classifier against a fake endpoint."""
+"""The none agent against a fake endpoint."""
 
 import unittest
 
@@ -92,35 +92,6 @@ class Endpoint(unittest.TestCase):
         endpoint = self.endpoint(["no diff here"] * 3)
         result = self.repo.wp("patch", "gen", "0000", env=self.none_env(endpoint), ok=False)
         self.assertIn("3 attempts", result.stderr)
-
-    def classify(self, answer: str) -> str:
-        endpoint = self.endpoint([answer])
-        env = {"WORKPLAN_ROUTE_CLASSIFIER": "llm", "WORKPLAN_ROUTE_MODEL": "small",
-               "WORKPLAN_API_BASE": endpoint.base}
-        result = self.repo.wp("route", env=env)
-        return result.stdout.strip() + " | " + result.stderr.strip()
-
-    def test_classifier_chooses(self):
-        wid = planned(self.repo)
-        out = self.classify("none")
-        self.assertTrue(out.startswith("none | route: llm chose none; the rules chose patch-gen"),
-                        out)
-
-    def test_classifier_falls_back_without_targets(self):
-        wid = planned(self.repo)
-        out = self.classify("review")
-        self.assertTrue(out.startswith(f"patch-gen {wid}/0000 | "), out)
-        self.assertIn("rules chose patch-gen", out)
-
-    def test_classifier_falls_back_on_nonsense(self):
-        wid = planned(self.repo)
-        out = self.classify("I am not sure")
-        self.assertTrue(out.startswith(f"patch-gen {wid}/0000 | "), out)
-
-    def test_classifier_picks_another_action_with_targets(self):
-        wid = planned(self.repo)
-        out = self.classify("task-gen")
-        self.assertTrue(out.startswith(f"task-gen {wid} | route: llm chose task-gen"), out)
 
 
 class NoAgent(unittest.TestCase):

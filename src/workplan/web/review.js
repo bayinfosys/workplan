@@ -215,7 +215,7 @@ function cardSteps(t, number) {
   };
   offer("Apply", ["development"], api.applyPatch, () => "Applied " + number + ".");
   offer("Accept", ["development", "testing"], api.acceptPatch, (d) => "Accepted: " + d.commit);
-  offer("Reject", ["testing"], api.rejectPatch, () => "Rejected " + number + ".", true);
+  offer("Reject", ["waiting", "stale", "development", "testing"], api.rejectPatch, () => "Rejected " + number + ".", true);
   if (["unspecified", "refinement", "waiting", "stale", "development"].includes(t.state)) {
     const drop = button("Drop task", true, async () => {
       if (await ask("Drop task " + number + "?",
@@ -335,19 +335,19 @@ function produceSteps(t, number) {
     view.drafts[t.id] = reply.value;
     box.querySelector("#reply-error").hidden = true;
   });
-  const add = button("Add patch", true, () => {
+  const use = button("Use reply", true, () => {
     if (!reply.value.trim()) {
       const error = box.querySelector("#reply-error");
       error.textContent = "Paste the reply first.";
       error.hidden = false;
       return;
     }
-    taskStep(t.id, "Adding the patch for " + number, () => api.genPatch(t.id, {reply: reply.value}), (d) => {
+    taskStep(t.id, "Using the reply for " + number, () => api.genPatch(t.id, {reply: reply.value}), (d) => {
       delete view.drafts[t.id];
       return "Patch from the reply for " + number + ": " + d.commit_msg;
     });
   });
-  box.querySelectorAll(".step")[1].append(add);
+  box.querySelectorAll(".step")[1].append(use);
   const agent = document.createElement("div");
   agent.className = "agent";
   agent.append(Object.assign(document.createElement("span"),
@@ -371,7 +371,6 @@ function patchSteps(t, number) {
   };
   offer("Apply", ["development"], api.applyPatch, () => "Applied " + number + ".");
   offer("Accept", ["development", "testing"], api.acceptPatch, (d) => "Accepted: " + d.commit);
-  offer("Reject", ["testing"], api.rejectPatch, () => "Rejected " + number + ".", true);
-  offer("Drop", ["development"], api.dropPatch, () => "Dropped the patch for " + number + ".", true);
+  offer("Reject", ["waiting", "stale", "development", "testing"], api.rejectPatch, () => "Rejected " + number + ".", true);
   return steps;
 }

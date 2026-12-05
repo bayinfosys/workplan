@@ -717,25 +717,18 @@ git commit     -F $t/COMMIT_MSG
 
 ## wp patch reject
 
-Take an applied, uncommitted patch back out. Refused for a task that
-is complete or merged, naming its commit; the tree and the index are
-unchanged. A committed patch reads as applied, so without the refusal
-its reverse would be staged and land in the next commit.
+Take an uncommitted patch away. An applied patch leaves the tree and
+the index first; then output.patch and COMMIT_MSG are deleted. Refused
+for a task that is complete or merged, naming its commit; the tree,
+the index and the files are unchanged. A committed patch reads as
+applied, so without the refusal its reverse would be staged and land
+in the next commit.
 
 ```bash
 git log        -E --grep="^$w/$n " --format='%h %s' -n 1   # a commit: refused
-# when the check fails, restore the edited files first
+git apply      -R --check $t/output.patch         # succeeds if applied
+# when applied; when this check fails, restore the edited files first
 git apply      --index -R --check $t/output.patch
 git apply      --index -R $t/output.patch
-```
-
-## wp patch drop
-
-Delete an unapplied patch and its commit message. Refused for a task
-that is complete or merged, naming its commit.
-
-```bash
-git log        -E --grep="^$w/$n " --format='%h %s' -n 1   # a commit: refused
-git apply      -R --check $t/output.patch         # succeeds if applied: reject
-rm $t/output.patch $t/COMMIT_MSG
+rm -f $t/output.patch $t/COMMIT_MSG
 ```

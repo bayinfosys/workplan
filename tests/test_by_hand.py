@@ -93,9 +93,11 @@ class ByHand(unittest.TestCase):
             repo.wp("patch", "gen", "0000", env=self.env)
             repo.wp("patch", "apply", "0000")
         self.tool.wp("patch", "reject", "0000")
-        self.hand.sh(f"git apply --index -R workplans/{wid}/0000/output.patch")
-        self.assertEqual(self.tool.git("status", "--porcelain"),
-                         self.hand.git("status", "--porcelain"))
+        self.hand.sh(f"t=workplans/{wid}/0000\n"
+                     "git apply --index -R $t/output.patch\n"
+                     "rm -f $t/output.patch $t/COMMIT_MSG")
+        self.assertEqual(self.tool.git("status", "--porcelain", "--ignored"),
+                         self.hand.git("status", "--porcelain", "--ignored"))
 
     def test_gen_patch(self):
         wid = self.both_planned()

@@ -52,7 +52,6 @@ const api = (() => {
       request("POST", "/api/task/" + task(id) + "/patch/gen", options),
     applyPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/apply", {}),
     acceptPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/accept", {}),
-    dropPatch: (id) => request("DELETE", "/api/task/" + task(id) + "/patch"),
     rejectPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/reject", {}),
   };
 })();

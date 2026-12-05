@@ -65,9 +65,9 @@ wp list                                   # the workplans, and the branch holdin
 git switch workplan/<id>/definition       # that workplan becomes current
 ```
 
-Off a workplan branch, the current workplan is the newest dated
-workplan by id, else the only workplan; otherwise a command needs the
-id. `list`, `changelog` and `serve` read across every workplan; `new`
+Off a workplan branch, a command that reads takes the newest dated
+workplan by id, else the only workplan; otherwise it needs the id. A
+command that writes needs the id there, and never guesses. `list`, `changelog` and `serve` read across every workplan; `new`
 and `merge` move between the parent branch and a workplan branch.
 
 The commands that complete a step or change a document commit it:
@@ -125,8 +125,7 @@ links to its git commands in PROTOCOL.md.
 | [`patch gen NNNN [--prompt \| --reply [FILE]]`](PROTOCOL.md#wp-patch-gen) | output.patch and COMMIT_MSG, from the agent or from a chat's reply; `--prompt` prints the prompt for the chat |
 | [`patch apply NNNN`](PROTOCOL.md#wp-patch-apply) | stage the patch in the tree and the index |
 | [`patch accept NNNN`](PROTOCOL.md#wp-patch-accept) | commit the patch with COMMIT_MSG, together with the task's directory and WORKPLAN.md; names any other staged path it commits |
-| [`patch reject NNNN`](PROTOCOL.md#wp-patch-reject) | take an applied patch back out |
-| [`patch drop NNNN`](PROTOCOL.md#wp-patch-drop) | delete an unapplied output.patch and its COMMIT_MSG |
+| [`patch reject NNNN`](PROTOCOL.md#wp-patch-reject) | take an applied patch out of the tree and the index, then delete output.patch and COMMIT_MSG |
 
 Supporting commands read git or run the library; they change nothing
 in the protocol.
@@ -174,7 +173,7 @@ wp patch apply NNNN                     # staged; post-patch-apply runs the chec
 wp patch accept NNNN                    # committed with the task's files
 
 # when the check fails
-wp patch reject NNNN                    # the patch comes back out
+wp patch reject NNNN                    # the patch comes out and is deleted
 wp task edit NNNN --doc NOTES.md        # the check's output
 wp patch gen NNNN                       # NOTES.md goes with the task; or --prompt, then --reply
 wp patch apply NNNN                     # the check runs again
@@ -189,8 +188,8 @@ workplan's branch in a separate worktree. It refuses a reply with no
 diff, or one that does not apply. `patch gen` leaves the tree
 unchanged, and prints the next steps. `patch apply` stages the patch and runs the
 `post-patch-apply` hook (Hooks); a hook that fails leaves the patch
-applied, in `testing`, for `patch reject`. `patch drop` discards a
-patch that is not applied. `wp task edit NNNN` before `wp patch gen
+applied, in `testing`, for `patch reject`. `patch reject` deletes a
+patch, applied or not. `wp task edit NNNN` before `wp patch gen
 NNNN` changes a task's scope. In the page, Copy prompt and Paste reply
 do the same as `--prompt` and `--reply`, beside Gen tasks and Gen
 patch.
@@ -258,8 +257,6 @@ environment only.
 | `llm.api_base` | `WORKPLAN_API_BASE` | `http://localhost:8000/v1` |
 | `llm.api_key_env` | | `WORKPLAN_API_KEY` |
 | `llm.params` | | `{}`, added to each request body |
-| `route.classifier` | `WORKPLAN_ROUTE_CLASSIFIER` | `rules` |
-| `route.model` | `WORKPLAN_ROUTE_MODEL` | |
 | `route.dispatch` | `WORKPLAN_ROUTE_DISPATCH` | |
 | `agent.name` | `WORKPLAN_AGENT` | `none` |
 | `agent.model` | `WORKPLAN_AGENT_MODEL` | |
@@ -428,15 +425,9 @@ The rules take the first action in this table that has targets:
 A task's commit, which also carries its files and WORKPLAN.md, leads
 to `review`; the commit that defines the tasks leads to `patch-gen`.
 The rules read `git show --name-only --format='%s%n%(trailers:key=Workplan)' REV`.
-With `route.classifier = "llm"`,
-a model chooses the action from the prompt in
-`templates/prompts/route.md`; the targets still come from the commit,
-and an answer that is not an action with targets falls back to the
-rules. stderr shows both choices:
 
 ```
 $ wp route
-route: llm chose patch-gen; the rules chose patch-gen
 patch-gen 2026-11-24-greeting/0000
 ```
 
@@ -521,7 +512,6 @@ the prompts are the library's:
 | prompts/task-gen-none.md | as task-gen.md |
 | prompts/patch-gen.md | `$id`, `$workplan`, `$context`, `$commit_msg` |
 | prompts/patch-gen-none.md | as patch-gen.md |
-| prompts/route.md | `$branch`, `$parents`, `$subject`, `$workplan`, `$paths` |
 
 Each gen prompt carries the files that describe the work. An agent
 with tools is given their paths and reads them itself; an agent
@@ -552,7 +542,7 @@ patch apply` on each patch.
 
 The tests build temporary repositories, compare each command with its
 by-hand git sequence, rehearse two clones sharing one origin, and
-run the `none` agent and the classifier against a local fake endpoint.
+run the `none` agent against a local fake endpoint.
 
 The version comes from git tags through setuptools-scm. A release is a
 `vX.Y.Z` tag on master, on the commit that adds its changelog section:

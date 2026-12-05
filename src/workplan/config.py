@@ -21,9 +21,6 @@ DEFAULTS = {
         "params": {},
     },
     "route": {
-        "classifier": "rules",
-        "model": "",
-        "timeout": 120,
         "dispatch": "",
     },
     "agent": {
@@ -44,8 +41,6 @@ OVERRIDES = {
     "WORKPLAN_PARENT": (None, "parent", str),
     "WORKPLAN_REMOTE": (None, "remote", str),
     "WORKPLAN_API_BASE": ("llm", "api_base", str),
-    "WORKPLAN_ROUTE_CLASSIFIER": ("route", "classifier", str),
-    "WORKPLAN_ROUTE_MODEL": ("route", "model", str),
     "WORKPLAN_ROUTE_DISPATCH": ("route", "dispatch", str),
     "WORKPLAN_AGENT": ("agent", "name", str),
     "WORKPLAN_AGENT_MODEL": ("agent", "model", str),

@@ -1,4 +1,4 @@
-"""task drop and patch drop."""
+"""task drop, and patch reject on a patch applied or not."""
 
 import json
 import tempfile
@@ -54,18 +54,21 @@ class Drop(unittest.TestCase):
         self.assertEqual(self.repo.git("branch", "--show-current"), "master")
         self.assertNotIn(f"{wid}/0001", self.repo.git("log", "-1", "--format=%B"))
 
-    def test_drop_patch(self):
+    def test_reject_patch(self):
         wid = planned(self.repo)
-        self.repo.wp("patch", "gen", "0000", env=self.env)
-        self.repo.wp("patch", "apply", "0000")
-        self.assertIn("applied", self.repo.wp("patch", "drop", "0000", ok=False).stderr)
-        self.repo.wp("patch", "reject", "0000")
-        self.repo.wp("patch", "drop", "0000")
         task = self.repo.path / "workplans" / wid / "0000"
-        self.assertFalse((task / "output.patch").exists())
-        self.assertFalse((task / "COMMIT_MSG").exists())
-        self.assertEqual(self.states(), {"0000": "refinement"})
-        self.assertIn("not found", self.repo.wp("patch", "drop", "0000", ok=False).stderr)
+        for applied in (False, True):
+            self.repo.wp("patch", "gen", "0000", env=self.env)
+            if applied:
+                self.repo.wp("patch", "apply", "0000")
+            out = self.repo.wp("patch", "reject", "0000").stdout
+            self.assertEqual("took the patch out of the tree and the index" in out, applied)
+            self.assertIn(f"removed workplans/{wid}/0000/output.patch", out)
+            self.assertFalse((task / "output.patch").exists())
+            self.assertFalse((task / "COMMIT_MSG").exists())
+            self.assertEqual(self.repo.git("status", "--porcelain"), "")
+            self.assertEqual(self.states(), {"0000": "refinement"})
+        self.assertIn("not found", self.repo.wp("patch", "reject", "0000", ok=False).stderr)
 
 
 if __name__ == "__main__":

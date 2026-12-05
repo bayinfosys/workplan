@@ -498,7 +498,7 @@ function renderTaskActions(t) {
   }
   offer("Apply", api.applyPatch, ["development"], () => "Applied " + number + ".");
   offer("Accept", api.acceptPatch, ["development", "testing"], (d) => "Accepted: " + d.commit);
-  offer("Reject", api.rejectPatch, ["testing"], () => "Rejected " + number + ".");
+  offer("Reject", api.rejectPatch, ["waiting", "stale", "development", "testing"], () => "Rejected " + number + ".");
   const drop = (label, states, text, call, done) => {
     if (!states.includes(t.state)) return;
     const b = button(label, true, async () => {
@@ -509,9 +509,6 @@ function renderTaskActions(t) {
     b.disabled = view.busy;
     actions.prepend(b);
   };
-  drop("Drop patch", ["waiting", "stale", "development"],
-       "Deletes output.patch and COMMIT_MSG. The task stays as it is.",
-       api.dropPatch, () => "Dropped the patch for " + number + ".");
   drop("Drop task", ["unspecified", "refinement", "waiting", "stale", "development"],
        "Moves the task to Dropped in WORKPLAN.md and commits WORKPLAN.md. Its files stay.",
        api.dropTask, (d) => "Dropped: " + d.commit);

@@ -1,9 +1,7 @@
 """The next step after a commit.
 
-The targets always come from the commit. The action comes from the
-rules, the first of ACTIONS that has targets, or from a model when
-route.classifier is "llm", falling back to the rules when the model's
-answer is not an action with targets.
+The action and its targets come from the commit: the action is the
+first of ACTIONS that has targets.
 
 task-gen and patch-gen are carried out by the commands `task gen`
 and `patch gen`.
@@ -12,10 +10,8 @@ and `patch gen`.
 import re
 import shlex
 import subprocess
-import sys
 
 from workplan import git, plans
-from workplan.git import Fail
 
 ACTIONS = ("complete", "review", "patch-gen", "task-gen", "none")
 
@@ -65,43 +61,15 @@ def candidates(f: dict, master: str) -> dict[str, list[str]]:
 
 
 def decide(rev: str, cfg: dict) -> dict:
-    """The action and its targets, from the rules or the model."""
+    """The action and its targets, from the rules."""
     f = facts(rev)
     found = candidates(f, cfg["parent"])
-    rule = next((a for a in ACTIONS if a in found), "none")
-    action, source, model = rule, "rules", None
-
-    if cfg["route"]["classifier"] == "llm":
-        prompt = plans.render(
-            "prompts", "route.md",
-            branch=f["branch"],
-            parents=str(f["parents"]),
-            subject=f["subject"],
-            workplan=f["workplan"] or "(none)",
-            paths="\n".join(f["paths"][:50]) or "(none)",
-        )
-        try:
-            from workplan import llm   # urllib and http load only when a model is called
-
-            answer = llm.chat(cfg, cfg["route"]["model"], [{"role": "user", "content": prompt}],
-                              float(cfg["route"]["timeout"]))
-            model = next((w for w in re.findall(r"[a-z-]+", answer.lower()) if w in ACTIONS),
-                         None)
-            if model is None:
-                print(f"route: classifier answered {answer!r}", file=sys.stderr)
-        except Fail as e:
-            print(f"route: classifier failed: {e}", file=sys.stderr)
-        if model == "none" or model in found:
-            action, source = model, "llm"
-
+    action = next((a for a in ACTIONS if a in found), "none")
     return {
         "rev": f["rev"],
         "branch": f["branch"],
         "action": action,
         "targets": found.get(action, []),
-        "source": source,
-        "rule": rule,
-        "model": model,
     }
 
 

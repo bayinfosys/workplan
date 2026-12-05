@@ -28,6 +28,7 @@ route, {workplan} is one path segment and {task} two, <id>/<nnnn>.
 """
 
 import argparse
+import contextlib
 import inspect
 import json
 import re
@@ -148,6 +149,8 @@ class Registry:
         self.commands: list[Command] = []
         # runs a hook: (ctx, hook name, command, the arguments, the result or None)
         self.hooks: Callable[[Any, str, Command, dict, Any], None] | None = None
+        # the context a protocol command runs in: its check, hooks and action
+        self.scope: Callable[[], Any] = contextlib.nullcontext
 
     # -- declaring ----------------------------------------------------------
 
@@ -288,16 +291,18 @@ class Registry:
             kwargs[param.name] = convert(param.kind, value, param.name)
             if param.kind is bool and kwargs[param.name] is None:
                 kwargs[param.name] = False
-        if (not command.protocol or self.hooks is None
-                or kwargs.get("show") or kwargs.get("prompt")):
+        if not command.protocol or kwargs.get("show") or kwargs.get("prompt"):
             return command.function(ctx, **kwargs)
-        if command.ready:
-            command.ready(ctx, **kwargs)
-        slug = command.name.replace(" ", "-")
-        self.hooks(ctx, f"pre-{slug}", command, kwargs, None)
-        result = command.function(ctx, **kwargs)
-        self.hooks(ctx, f"post-{slug}", command, kwargs, result)
-        return result
+        with self.scope():
+            if self.hooks is None:
+                return command.function(ctx, **kwargs)
+            if command.ready:
+                command.ready(ctx, **kwargs)
+            slug = command.name.replace(" ", "-")
+            self.hooks(ctx, f"pre-{slug}", command, kwargs, None)
+            result = command.function(ctx, **kwargs)
+            self.hooks(ctx, f"post-{slug}", command, kwargs, result)
+            return result
 
     def hook_names(self) -> set[str]:
         """pre-<command> and post-<command> for each protocol command."""

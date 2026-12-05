@@ -35,6 +35,21 @@ class Guards(unittest.TestCase):
         self.assertIn("HEAD is master", result.stderr)
         self.assertEqual(self.repo.git("log", "-1", "--format=%s"), "workplan init")
 
+    def test_off_a_workplan_branch_a_command_that_writes_needs_the_id(self):
+        wid = planned(self.repo)
+        self.repo.git("switch", "-q", "master")
+        self.repo.git("checkout", "-q", f"workplan/{wid}/definition", "--", "workplans")
+        self.repo.git("commit", "-qm", "the workplan's files")
+        head = self.repo.git("rev-parse", "HEAD")
+        self.assertIn(f"{wid}/0000", self.repo.wp("status", "0000").stdout)
+        for args in (("task", "drop", "0000"), ("edit", "--text", "x"), ("patch", "apply", "0000")):
+            result = self.repo.wp(*args, ok=False)
+            self.assertIn("on master, a command that writes needs the workplan's id",
+                          result.stderr)
+        result = self.repo.wp("task", "drop", f"{wid}/0000", ok=False)
+        self.assertIn(f"editable only on workplan/{wid}/definition", result.stderr)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), head)
+
     def test_accept_refuses_an_unlisted_task(self):
         wid = planned(self.repo)
         task = f"workplans/{wid}/0003"
@@ -57,7 +72,7 @@ class Guards(unittest.TestCase):
         wid = self.ready()
         head = self.repo.git("rev-parse", "HEAD")
         commit = self.repo.git("log", "-1", "--format=%h %s")
-        for verb in ("apply", "reject", "drop"):
+        for verb in ("apply", "reject"):
             result = self.repo.wp("patch", verb, "0000", ok=False)
             self.assertIn(f"{wid}/0000 is complete: {commit}", result.stderr)
             self.assertEqual(self.repo.git("status", "--porcelain"), "")

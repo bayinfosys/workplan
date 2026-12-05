@@ -14,6 +14,10 @@
 
 ## v0.7.0 (2026-12-05)
 
+### Breaking
+
+- wp patch add and wp task add --reply are removed; wp patch gen --reply and wp task gen --reply take a chat's reply (reply format, 2026-12-05-reply-format/0001)
+
 ### Added
 
 - The intent line in WORKPLAN.md (prompt context, 2026-12-04-prompt-context/0000)

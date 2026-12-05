@@ -59,15 +59,6 @@ its context and the agent's reply to workplans/logs/, for debugging.
   reserved names in plans.py
 - whether the logs are ignored by git
 
-## Workplan order
-
-Workplans are listed in the order they reached the parent branch. Its
-history holds that order, one squash commit per workplan with its
-Workplan trailer; the date in an id does not, as several workplans can
-share a date.
-
-- `wp list` and the page list workplans in that order
-
 ## Self-hosted loop
 
 An AI-assisted code loop with no hosted model: workplan's agents
@@ -137,15 +128,6 @@ accepted by mistake returns to `testing` with no revert.
 - refused once the commit is pushed: pushed history is not rewritten,
   and the change goes back out as a new task
 - PROTOCOL.md gives its git steps
-
-## Current workplan
-
-Off a workplan branch, a command that writes acts on a workplan named
-by id, and never on a guess.
-
-- commands that write need an explicit id off a workplan branch
-- commands that read keep the fallback to the newest dated workplan
-- README.md's Commands says so
 
 ## Program name
 

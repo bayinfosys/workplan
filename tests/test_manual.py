@@ -58,7 +58,7 @@ class Manual(unittest.TestCase):
         self.repo.write("app.txt", "hi\n")
         self.repo.commit_all("by hand")
         self.assertEqual(self.state("0000"), "stale")
-        self.assertEqual(self.next_line(), "next: wp patch drop 0000 && wp patch gen 0000")
+        self.assertEqual(self.next_line(), "next: wp patch reject 0000 && wp patch gen 0000")
 
     def test_prompt_and_reply_are_one_or_the_other(self):
         planned(self.repo)
@@ -156,7 +156,7 @@ class Manual(unittest.TestCase):
         self.assertIn("by a pasted reply", out)
         self.assertIn("the tree is unchanged\n\nnext:\n  wp patch show 0000\n"
                       "  wp patch apply 0000\n  wp patch accept 0000", out)
-        self.repo.wp("patch", "drop", "0000")
+        self.repo.wp("patch", "reject", "0000")
         data = json.loads(self.repo.wp("patch", "gen", "0000", "--reply", "--json", input=reply).stdout)
         self.assertEqual(data["next"], ["wp patch show 0000", "wp patch apply 0000",
                                         "wp patch accept 0000"])

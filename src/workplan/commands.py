@@ -60,6 +60,7 @@ def run_hook(ctx: Context, name: str, command, args: dict, result) -> None:
 
 
 registry.hooks = run_hook
+registry.scope = plans.named_only      # a command that writes never guesses its workplan
 
 
 # ---------------------------------------------------------------------------
@@ -384,16 +385,14 @@ def cmd_accept_patch(ctx, *, task: TASK):
     return ops.accept(task, ctx.master)
 
 
-@registry.command(help="delete an unapplied patch and its COMMIT_MSG",
-                  render=lambda r: lines(f"removed {p}" for p in r["removed"]), protocol=True)
-def cmd_drop_patch(ctx, *, task: TASK):
-    return ops.drop_patch(task, ctx.master)
-
-
-@registry.command(help="take an applied patch back out", render=lambda r: r["result"],
+@registry.command(help="take a patch away: out of the tree and the index when applied, then "
+                       "delete output.patch and COMMIT_MSG",
+                  render=lambda r: lines((["took the patch out of the tree and the index"]
+                                          if r["applied"] else [])
+                                         + [f"removed {p}" for p in r["removed"]]),
                   protocol=True)
 def cmd_reject_patch(ctx, *, task: TASK):
-    return {"result": ops.reject(task, ctx.master)}
+    return ops.reject(task, ctx.master)
 
 
 # ---------------------------------------------------------------------------
@@ -433,9 +432,6 @@ def cmd_release(ctx, *, version: Annotated[str, Positional("VERSION", "the new t
 def cmd_route(ctx, *, rev: Annotated[str, Positional("REV", "the commit")] = "HEAD",
               dispatch: Annotated[bool, Flag("run route.dispatch with the result")] = False):
     decision = route.decide(rev, ctx.cfg)
-    if ctx.interactive:
-        print(f"route: {decision['source']} chose {decision['action']}; "
-              f"the rules chose {decision['rule']}", file=sys.stderr)
     if dispatch:
         if not ctx.interactive:
             raise Fail("dispatch runs from the CLI")
