@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.7.0 (2026-12-05)
+
+### Added
+
+- The intent line in WORKPLAN.md (prompt context, 2026-12-04-prompt-context/0000)
+- The prompts read the intent first (prompt context, 2026-12-04-prompt-context/0001)
+- wp backlog list and wp backlog show (backlog commands, 2026-12-04-backlog-commands/0000)
+- wp new --backlog (backlog commands, 2026-12-04-backlog-commands/0001)
+- The Backlog page (backlog commands, 2026-12-04-backlog-commands/0002)
+- Workplans in merge order (workplan order, 2026-12-05-workplan-order/0000)
+- Effects and trailers on task rows (review page, 2026-12-05-review-page/0000)
+- The diff of a commit and of a workplan (review page, 2026-12-05-review-page/0001)
+- The Review view: header, rail and WORKPLAN.md (review page, 2026-12-05-review-page/0002)
+- The task cards (review page, 2026-12-05-review-page/0003)
+- The diff column (review page, 2026-12-05-review-page/0004)
+- --reply on the gen commands (reply format, 2026-12-05-reply-format/0001)
+
+### Changed
+
+- What the prompts read (prompt context, 2026-12-04-prompt-context/0002)
+- Intent in this project's PRINCIPLES.md (prompt context, 2026-12-04-prompt-context/0003)
+- The chain from item to patch in README.md (backlog commands, 2026-12-04-backlog-commands/0003)
+- BACKLOG.md after the backlog commands (backlog commands, 2026-12-04-backlog-commands/0004)
+- The Review view in README.md (review page, 2026-12-05-review-page/0005)
+- The reply module (reply format, 2026-12-05-reply-format/0000)
+- The round trip in the documents (reply format, 2026-12-05-reply-format/0002)
+
 ## v0.6.0 (2026-12-04)
 
 ### Added
