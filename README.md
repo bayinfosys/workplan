@@ -135,7 +135,7 @@ in the protocol.
 
 | Command | Does |
 |---|---|
-| `list` | every workplan, in the tree or on another branch, and whether it is editable |
+| `list` | every workplan in the order it reached the parent branch, with its squash commit; then those not merged; whether each is editable |
 | `backlog list` | the items of BACKLOG.md, in file order |
 | `backlog show ITEM` | one item, as written |
 | `show [ID]` | the workplan's goal and its tasks' states |

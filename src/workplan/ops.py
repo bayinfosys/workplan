@@ -297,21 +297,25 @@ def status(arg: str | None, master: str, remote: str | None = None) -> dict:
     }
 
 
-def workplans() -> list[dict]:
-    """Every workplan: those in the working tree, then those held only
-    on a definition branch."""
+def workplans(master: str) -> list[dict]:
+    """Every workplan, in the order they reached master, then those not
+    merged, by id: those in the working tree and those held only on a
+    definition branch."""
     match = plans.BRANCH.match(git.branch() + "/")
     current = match[1] if match else None
+    merged = plans.merges(master)
     rows = [{"id": wid, "title": plans.workplan_title(wid), "source": "tree",
              "branch": plans.branch_of(wid), "current": wid == current,
-             "editable": editable(wid)} for wid in plans.workplans()]
+             "editable": editable(wid), "merged": merged.get(wid)} for wid in plans.workplans()]
     held = {row["id"] for row in rows}
     for wid, ref in plans.branches().items():
         if wid not in held:
             text = plans.read_ref(ref, plans.plan_path(wid))
             rows.append({"id": wid, "title": plans.workplan_title_of(text), "source": ref,
-                         "branch": plans.branch_of(wid), "current": False, "editable": False})
-    return sorted(rows, key=lambda row: row["id"])
+                         "branch": plans.branch_of(wid), "current": False, "editable": False,
+                         "merged": merged.get(wid)})
+    order = {wid: n for n, wid in enumerate(merged)}
+    return sorted(rows, key=lambda row: (order.get(row["id"], len(order)), row["id"]))
 
 
 def document(wid: str, name: str) -> dict:

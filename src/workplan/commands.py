@@ -113,7 +113,7 @@ def agent_report(result: dict) -> list[str]:
 
 def render_workplans(rows: list[dict]) -> str:
     return lines(f"{r['id']:<36} {'editable' if r['editable'] else 'read-only':<10} "
-                 f"{r['source']}" for r in rows)
+                 f"{r['source']}" + (f"  merged {r['merged']}" if r["merged"] else "") for r in rows)
 
 
 def render_items(rows: list[dict]) -> str:
@@ -197,9 +197,10 @@ def cmd_init(ctx):
     return ops.init()
 
 
-@registry.command(help="every workplan, in the tree or on a branch", render=render_workplans)
+@registry.command(help="every workplan, in the order they were merged, then the rest",
+                  render=render_workplans)
 def cmd_list_workplan(ctx):
-    return ops.workplans()
+    return ops.workplans(ctx.master)
 
 
 @registry.command(help="a workplan: its goal, its tasks and WORKPLAN.md", render=render_workplan)

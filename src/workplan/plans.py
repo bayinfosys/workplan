@@ -351,6 +351,24 @@ def master_ref(master: str) -> str:
     raise Fail(f"no branch {master}, locally or on origin")
 
 
+def merges(master: str) -> dict[str, str]:
+    """Each merged workplan's squash commit on master, oldest first: the
+    first-parent commits whose Workplan trailer names a WORKPLAN.md."""
+    try:
+        ref = master_ref(master)
+    except git.Fail:
+        return {}
+    out = git.run("log", "--first-parent", "--reverse", "--format=%h %(trailers:key=Workplan,"
+                  "valueonly,separator=%x20)", ref)
+    found = {}
+    for line in out.splitlines():
+        commit, *paths = line.split()
+        for path in paths:
+            if m := re.fullmatch(rf"{ROOT}/([^/]+)/WORKPLAN\.md", path):
+                found.setdefault(m[1], commit)
+    return found
+
+
 def commit_for(tid: str, ref: str) -> str:
     """The latest commit in ref's history with a line starting with the
     task id: the task's commit, or the squash that lists it."""
