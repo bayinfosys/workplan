@@ -59,35 +59,6 @@ its context and the agent's reply to workplans/logs/, for debugging.
   reserved names in plans.py
 - whether the logs are ignored by git
 
-## Review page
-
-The page reads left to right, in the order work is created: the
-project's workplans, a workplan, its tasks, a task's diff.
-
-- the header chooses the view: Review, the default; Board, the
-  current page, unchanged; Backlog
-- a left rail: a link to the Backlog view with the item count, the
-  current workplans, and the merged workplans in merge order, newest
-  first
-- WORKPLAN.md beside it, rendered, edited in place
-- the tasks as cards beside it, two per screen, scrolling: title,
-  state, effects, trailers, and the steps the state allows;
-  uncommitted changes marked; no Reject once the task is complete
-- a card opens its diff column on the right: before a patch exists,
-  Copy prompt, then Paste reply, for work with a chat in the browser;
-  the patch with Apply, Accept, Reject and Drop in development and
-  testing; the post-patch-apply hook's output when it fails; the
-  task's commit once accepted
-- a patch is not edited in the page: it is rejected, the task's
-  documents are edited, and the patch is produced again
-- a merged workplan shows its tasks as they stood at the merge, and
-  the diff of its squash commit, found by its Workplan trailer
-- `wp show ID --diff` prints a workplan's diff, for the page and the
-  CLI
-- the rail and the diff column collapse and expand
-
-Depends: workplan-order
-
 ## Workplan order
 
 Workplans are listed in the order they reached the parent branch. Its

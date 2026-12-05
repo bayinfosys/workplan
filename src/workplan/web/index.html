@@ -12,7 +12,8 @@
 <header class="bar">
   <span class="brand">workplan</span>
   <nav class="views" aria-label="Views">
-    <button id="view-board" class="quiet" aria-pressed="true">Board</button>
+    <button id="view-review" class="quiet" aria-pressed="true">Review</button>
+    <button id="view-board" class="quiet" aria-pressed="false">Board</button>
     <button id="view-backlog" class="quiet" aria-pressed="false">Backlog
       <span id="backlog-count" class="count"></span></button>
   </nav>
@@ -28,6 +29,37 @@
   <p id="no-token" class="notice" hidden>Open the address that
     <code>workplan serve</code> printed; it carries the token this page
     needs.</p>
+
+  <div id="review" class="review" hidden>
+    <aside id="rail" class="rail" aria-label="Workplans">
+      <button id="rail-toggle" class="quiet fold" aria-expanded="true"
+              aria-controls="rail-body">Hide</button>
+      <div id="rail-body"></div>
+    </aside>
+    <section id="plan-col" class="col plan-col" aria-labelledby="review-title">
+      <div class="col-head">
+        <h1 id="review-title"></h1>
+        <button id="plan-edit" class="quiet">Edit</button>
+      </div>
+      <p class="branch"><code id="review-branch"></code> <span id="review-remote"></span></p>
+      <p id="review-read-only" class="notice" hidden></p>
+      <div id="plan-doc" class="md"></div>
+      <textarea id="plan-editor" class="editor" hidden spellcheck="true"
+                aria-label="WORKPLAN.md"></textarea>
+      <div id="plan-actions" class="actions col-foot"></div>
+    </section>
+    <section id="tasks-col" class="col tasks-col" aria-label="Tasks">
+      <div id="task-cards" class="task-cards"></div>
+    </section>
+    <section id="diff-col" class="col diff-col" aria-labelledby="diff-title">
+      <div class="col-head">
+        <h2 id="diff-title"></h2>
+        <button id="diff-toggle" class="quiet fold" aria-expanded="true"
+                aria-controls="diff-body">Hide</button>
+      </div>
+      <div id="diff-body" class="diff-body"></div>
+    </section>
+  </div>
 
   <section id="plan" class="plan" hidden>
     <div class="plan-head">
@@ -153,6 +185,7 @@
 </dialog>
 
 <script src="/api.js"></script>
+<script src="/review.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

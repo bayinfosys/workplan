@@ -182,12 +182,16 @@ def plan(name: str | None, master: str, goal: str | None = None, today: str | No
 
 def task_status(tid: str, master: str) -> dict:
     name, detail = state(tid, master)
+    path = plans.ROOT / tid / "TASK.md"
+    text = path.read_text() if path.is_file() else ""
     return {
         "id": tid,
         "state": name,
         "detail": detail,
         "title": plans.task_title(tid),
         "depends": plans.depends_on(tid),
+        "effects": plans.effects_of(text),
+        "trailers": dict(plans.trailers(text)) if text else {},
     }
 
 
@@ -253,7 +257,9 @@ def ref_status(wid: str, ref: str, master: str) -> dict:
         elif n in tasks:
             name = "unspecified"
         rows.append({"id": tid, "state": name, "detail": detail,
-                     "title": plans.title_of(task), "depends": plans.depends_of(task, wid)})
+                     "title": plans.title_of(task), "depends": plans.depends_of(task, wid),
+                     "effects": plans.effects_of(task),
+                     "trailers": dict(plans.trailers(task)) if task else {}})
 
     return {
         "workplan": wid,
@@ -295,6 +301,17 @@ def status(arg: str | None, master: str, remote: str | None = None) -> dict:
         "ahead": ahead,
         "behind": behind,
     }
+
+
+def workplan_diff(wid: str, master: str) -> str:
+    """A workplan's whole diff: its squash commit once merged, else the
+    parent branch against the workplan's branch, three dots."""
+    if commit := plans.merges(master).get(wid):
+        return git.run("show", "--format=", commit, strip=False).lstrip("\n")
+    branch = plans.branch_of(wid)
+    if not git.ref_exists(f"refs/heads/{branch}"):
+        raise Fail(f"{wid} is not merged and has no branch {branch}")
+    return git.run("diff", f"{master_ref(master)}...{branch}", strip=False)
 
 
 def workplans(master: str) -> list[dict]:
@@ -458,10 +475,24 @@ def diff(task: str) -> str:
 
 def review(task: str, master: str) -> dict:
     """What a review of a patch needs: the task, its state, its commit
-    message, its dependencies and their states, the stat and the diff."""
+    message, its dependencies and their states, the stat and the diff.
+    A committed task gives its commit's, with no output.patch needed; a
+    merged task's commit is the squash commit."""
+    tid = plans.task_id(task)
+    name, detail = state(tid, master)
+    if name in ("complete", "merged"):
+        commit = detail.split()[0]
+        return {
+            "task": tid,
+            "state": name,
+            "title": plans.task_title(tid),
+            "commit_msg": detail,
+            "depends": [{"id": d, "state": state(d, master)[0]} for d in plans.depends_on(tid)],
+            "stat": git.run("show", "--stat", "--format=", commit, strip=False).lstrip("\n"),
+            "text": git.run("show", "--format=", commit, strip=False).lstrip("\n"),
+        }
     tid, patch = _patch(task)
     msg = plans.ROOT / tid / "COMMIT_MSG"
-    name, detail = state(tid, master)
     return {
         "task": tid,
         "state": name,

@@ -21,7 +21,7 @@ cd workplan
 wp list                            # the workplans, and where they are held
 wp show 2026-11-26-change-kinds    # a workplan's goal and its tasks' states
 wp changelog v0.1.0                # what changed since v0.1.0, from git alone
-wp serve                           # the board, in a local web page
+wp serve                           # the Review view, in a local web page
 ```
 
 ## A first workplan, without an agent

@@ -126,7 +126,7 @@ def render_workplan(data: dict) -> str:
     head = [data["title"] or data["workplan"], f"{data['branch']} ({where})", ""]
     if data["goal"]:
         head += [data["goal"], ""]
-    return lines(head) + "\n" + task_table(data)
+    return lines(head) + "\n" + task_table(data) + ("\n" + data["diff"] if data.get("diff") else "")
 
 
 def render_task(data: dict) -> str:
@@ -204,9 +204,14 @@ def cmd_list_workplan(ctx):
 
 
 @registry.command(help="a workplan: its goal, its tasks and WORKPLAN.md", render=render_workplan)
-def cmd_show_workplan(ctx, *, workplan: WORKPLAN = None):
+def cmd_show_workplan(ctx, *, workplan: WORKPLAN = None,
+                      diff: Annotated[bool, Flag("add the workplan's diff: its squash commit "
+                                                 "once merged, else the branch against the "
+                                                 "parent")] = False):
     data = ops.status(workplan, ctx.master)
     data["text"] = ops.document(data["workplan"], "WORKPLAN.md")["text"]
+    if diff:
+        data["diff"] = ops.workplan_diff(data["workplan"], ctx.master)
     return data
 
 
@@ -349,8 +354,9 @@ def cmd_drop_task(ctx, *, task: TASK):
 # ---------------------------------------------------------------------------
 # patch
 
-@registry.command(help="the patch for review: the task, its commit, its dependencies, "
-                       "and the staged change if applied, else output.patch",
+@registry.command(help="the patch for review: the task, its commit, its dependencies, and "
+                       "the staged change if applied, else output.patch; a committed task's "
+                       "commit",
                   render=render_patch)
 def cmd_show_patch(ctx, *, task: TASK):
     return ops.review(task, ctx.master)

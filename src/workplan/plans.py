@@ -211,6 +211,22 @@ def title_of(text: str) -> str:
     return m[1].strip() if m else ""
 
 
+def effects_of(text: str) -> list[str]:
+    """The bullets under a TASK.md's 'Effects:' line, continuation lines
+    joined, up to the first line that is neither."""
+    effects, inside = [], False
+    for line in text.splitlines():
+        if line.strip() == "Effects:":
+            inside = True
+        elif inside and line.startswith("- "):
+            effects.append(line[2:].strip())
+        elif inside and effects and line.startswith("  ") and line.strip():
+            effects[-1] += " " + line.strip()
+        elif inside and line.strip():
+            break
+    return effects
+
+
 def goal_of(text: str) -> str:
     """The text of a WORKPLAN.md's Goal section."""
     return sections(text).get("goal", "").strip()

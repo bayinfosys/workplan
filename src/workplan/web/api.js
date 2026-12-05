@@ -26,6 +26,7 @@ const api = (() => {
 
     listWorkplan: () => request("GET", "/api/workplan"),
     showWorkplan: (id) => request("GET", "/api/workplan/" + one(id)),
+    showWorkplanDiff: (id) => request("GET", "/api/workplan/" + one(id) + "?diff=true"),
     addWorkplan: (fields) => request("POST", "/api/workplan", fields),
     editWorkplan: (id, text) => request("PUT", "/api/workplan/" + one(id), {text}),
     mergeWorkplan: (id, message) =>

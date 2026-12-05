@@ -138,10 +138,10 @@ in the protocol.
 | `list` | every workplan in the order it reached the parent branch, with its squash commit; then those not merged; whether each is editable |
 | `backlog list` | the items of BACKLOG.md, in file order |
 | `backlog show ITEM` | one item, as written |
-| `show [ID]` | the workplan's goal and its tasks' states |
+| `show [ID] [--diff]` | the workplan's goal and its tasks' states; `--diff` adds its diff: the squash commit once merged, else its branch against the parent branch |
 | `task list [ID]`, `status [ID]` | the workplan's id and branch, the branch against the remote, when one is set, as of the last fetch, each task's state, and the next step; a workplan held only on another branch shows its committed states |
 | `task show NNNN` | the task's state and TASK.md |
-| `patch show NNNN` | the task, its state, COMMIT_MSG, its dependencies and their states, the files changed; then the staged change if applied, else output.patch |
+| `patch show NNNN` | the task, its state, COMMIT_MSG, its dependencies and their states, the files changed; then the staged change if applied, else output.patch; a committed task gives its commit |
 | `changelog [FROM] [TO] [--audience NAME] [--version VERSION] [--all]` | the changelog in Markdown, from the squash commits between two tags or commits and their tasks' trailers; `--version` heads it VERSION, dated today; `--all` gives a section per tag, newest first; writes nothing |
 | `route [REV] [--dispatch]` | the next step after a commit |
 | `install` | post-commit and post-merge hooks that run `route --dispatch` |
@@ -467,18 +467,33 @@ over a screen share while a team refines the tasks. A workplan is
 editable while its definition branch is checked out; workplans on
 other branches are shown read-only, read from their branches.
 
-The header switches between two views. Board shows the workplan's
-title, branch and goal, and a column for each state. Backlog shows a
-card for each BACKLOG.md item, with a filter and Start.
+The header switches between three views.
 
-On the board, a task card opens the task's TASK.md, BREAKDOWN.md,
-NOTES.md and patch, rendered, with Edit and Save; its buttons are the
-steps its state allows: Gen patch, Apply, Accept, Reject. The
-header holds Gen tasks and Merge, and the merge message opens in a
-text box. New workplan asks for a name and a goal. The selector lists
-every workplan, those on other branches marked read-only. The page
-refreshes every five seconds, so commits made in a terminal appear on
-their own.
+Review is the default. It reads left to right in four columns:
+
+- the rail: the Backlog, the workplans in progress, then the merged
+  ones, newest first
+- WORKPLAN.md: rendered, with Edit in place, Gen tasks, Copy prompt,
+  Paste reply and Merge
+- the task cards: number, state, title, effects and trailers, with the
+  steps the state allows
+- the diff column: the selected task's work
+
+The diff column follows the task's state. Before a patch exists, it
+holds Copy prompt, a box for the chat's reply, and Gen patch for the
+agent. In development and testing, it shows the patch with Apply,
+Accept, Reject and Drop. Once accepted, it shows the commit. A failed
+step's message, such as a hook's output, stays at its top until the
+task's next step. The rail and the diff column fold away.
+
+Board shows a column for each state. A task card opens a panel with
+TASK.md, BREAKDOWN.md, NOTES.md and the patch.
+
+Backlog shows a card for each BACKLOG.md item, with a filter and
+Start.
+
+New workplan asks for a name and a goal. The page refreshes every five
+seconds, so commits made in a terminal appear on their own.
 
 The page and the commands share one API: every command but `init`,
 `install` and `serve` has a route, given by its verb and noun.

@@ -1,5 +1,5 @@
-// workplan serve: the board and the backlog. Calls the server through api.js;
-// loads nothing else.
+// workplan serve: the shared helpers, the Board and the Backlog. The Review
+// view is in review.js. Calls the server through api.js; loads nothing else.
 
 "use strict";
 
@@ -14,7 +14,17 @@ const DOCS = [["Task", "TASK.md"], ["Breakdown", "BREAKDOWN.md"], ["Notes", "NOT
 const REFRESH_MS = 5000;
 
 const view = {
-  mode: location.hash === "#backlog" ? "backlog" : "board",
+  mode: {"#backlog": "backlog", "#board": "board"}[location.hash] || "review",
+  railOpen: true,
+  planText: null,       // WORKPLAN.md of the selected workplan, for the Review view
+  planEditing: false,
+  selectedTask: null,   // the task whose work the diff column shows
+  shownTask: null,      // the selection the cards last scrolled to
+  failure: null,        // {task, text}: the last failed step on a task
+  diffOpen: true,
+  diff: {key: null, data: null, error: null},   // what the diff column last loaded
+  diffDrawn: null,      // what the diff column last drew, so a refresh keeps typed text
+  drafts: {},           // replies typed into the diff column, by task
   items: [],            // the items of BACKLOG.md
   filter: "",
   expanded: new Set(),  // names of items showing their tasks
@@ -153,6 +163,9 @@ async function refresh() {
       view.selected = current ? current.id : (view.workplans.length ? view.workplans[view.workplans.length - 1].id : null);
     }
     view.status = view.selected ? await api.listTask(view.selected) : null;
+    if (view.mode === "review" && view.status && !view.planEditing) {
+      view.planText = (await api.showWorkplan(view.selected)).text;
+    }
   } catch (e) {
     say(e.message, "error");
   }
@@ -173,29 +186,40 @@ function task(id) {
 // the page
 
 function render() {
-  const backlog = view.mode === "backlog";
-  $("view-board").setAttribute("aria-pressed", String(!backlog));
-  $("view-backlog").setAttribute("aria-pressed", String(backlog));
+  for (const mode of ["review", "board", "backlog"]) {
+    $("view-" + mode).setAttribute("aria-pressed", String(view.mode === mode));
+  }
   $("backlog-count").textContent = view.items.length || "";
-  $("backlog").hidden = !backlog;
-  $("board").hidden = backlog;
-  $("picker").parentElement.hidden = backlog;
+  $("review").hidden = view.mode !== "review";
+  $("backlog").hidden = view.mode !== "backlog";
+  $("board").hidden = view.mode !== "board";
+  $("picker").parentElement.hidden = view.mode !== "board";
   renderPicker();
   renderPlan();
-  if (backlog) {
-    $("plan").hidden = true;
-    renderBacklog();
-    return;
-  }
+  if (view.mode !== "board") $("plan").hidden = true;
+  if (view.mode === "review") return renderReview();
+  if (view.mode === "backlog") return renderBacklog();
   renderBoard();
   if (view.panel && !view.editing) renderPanel();
 }
 
 function show(mode) {
+  if (view.planEditing) return;
   view.mode = mode;
-  history.replaceState(null, "", location.search + (mode === "backlog" ? "#backlog" : ""));
-  if (mode === "backlog") closePanel();
+  history.replaceState(null, "", location.search + (mode === "review" ? "" : "#" + mode));
+  if (mode !== "board") closePanel();
+  if (mode === "review") return refresh();
   render();
+}
+
+// Whether a workplan is merged, and whether it is ready to merge.
+function planState(s) {
+  const states = s.tasks.map((t) => t.state);
+  return {
+    merged: states.length > 0 && states.every((x) => ["merged", "dropped"].includes(x)),
+    finished: states.length > 0 && states.includes("complete")
+      && states.every((x) => ["complete", "dropped", "merged"].includes(x)),
+  };
 }
 
 function renderPicker() {
@@ -227,14 +251,11 @@ function renderPlan() {
   $("goal").innerHTML = markdown(s.goal || "");
   const notice = $("read-only");
   notice.hidden = s.editable;
-  const merged = s.tasks.length > 0 && s.tasks.every((t) => ["merged", "dropped"].includes(t.state));
-  notice.textContent = merged
+  notice.textContent = planState(s).merged
     ? "Merged into master. Read-only."
     : "Read-only. Check out " + s.branch + " to change this workplan; the page follows the branch on its next refresh.";
 
-  const states = s.tasks.map((t) => t.state);
-  const finished = states.length > 0 && states.every((x) => ["complete", "dropped", "merged"].includes(x))
-    && states.includes("complete");
+  const finished = planState(s).finished;
   $("gen-task").hidden = !s.editable;
   for (const id of ["add-task", "task-prompt", "task-reply"]) {
     $(id).hidden = !s.editable;
@@ -357,7 +378,7 @@ async function startItem(name) {
   if (!ok) return;
   await operation("Starting " + name, () => api.addWorkplan({backlog: name}), (d) => {
     view.selected = d.workplan;
-    show("board");
+    show("review");
     return "Created " + d.workplan + " on " + d.branch + ".";
   });
 }
@@ -652,7 +673,18 @@ $("picker").addEventListener("change", (e) => {
   refresh();
 });
 $("new-plan").addEventListener("click", newPlan);
+$("view-review").addEventListener("click", () => show("review"));
 $("view-board").addEventListener("click", () => show("board"));
+$("rail-toggle").addEventListener("click", () => {
+  view.railOpen = !view.railOpen;
+  renderRail();
+});
+$("plan-edit").addEventListener("click", editPlan);
+$("diff-toggle").addEventListener("click", () => {
+  view.diffOpen = !view.diffOpen;
+  view.diffDrawn = null;
+  renderDiffColumn();
+});
 $("view-backlog").addEventListener("click", () => show("backlog"));
 $("backlog-filter").addEventListener("input", (e) => {
   view.filter = e.target.value;
