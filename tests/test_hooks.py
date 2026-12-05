@@ -64,6 +64,11 @@ class Hooks(unittest.TestCase):
         self.assertTrue(self.repo.git("branch", "--show-current").startswith("workplan/"))
         self.assertTrue(self.repo.git("log", "-1", "--format=%s").endswith(" workplan"))
 
+    def test_a_hook_that_ignores_its_input_fails_with_its_output(self):
+        result = self.repo.wp("new", "greeting", "-m", "x" * 100000, ok=False,
+                              env={"WORKPLAN_HOOK_PRE_NEW": "exit 4"})
+        self.assertIn("pre-new failed (exit 4): exit 4\nnothing done", result.stderr)
+
     def test_the_config_table(self):
         config = self.repo.path / "workplans" / "config.toml"
         config.write_text(config.read_text().replace(

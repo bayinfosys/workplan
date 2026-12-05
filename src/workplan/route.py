@@ -14,7 +14,7 @@ import shlex
 import subprocess
 import sys
 
-from workplan import git, llm, plans
+from workplan import git, plans
 from workplan.git import Fail
 
 ACTIONS = ("complete", "review", "patch-gen", "task-gen", "none")
@@ -81,6 +81,8 @@ def decide(rev: str, cfg: dict) -> dict:
             paths="\n".join(f["paths"][:50]) or "(none)",
         )
         try:
+            from workplan import llm   # urllib and http load only when a model is called
+
             answer = llm.chat(cfg, cfg["route"]["model"], [{"role": "user", "content": prompt}],
                               float(cfg["route"]["timeout"]))
             model = next((w for w in re.findall(r"[a-z-]+", answer.lower()) if w in ACTIONS),

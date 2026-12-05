@@ -33,6 +33,6 @@ command = []           # argv for command; "{prompt}" is replaced, else stdin
 # post-<command> runs after it. Shell commands, from the repository
 # root, given WP_HOOK, WP_COMMAND, WP_BRANCH, WP_WORKPLAN, WP_TASK,
 # WP_COMMIT and WP_TAG; see the README, Hooks.
-pre-merge = "python -m unittest discover -s tests -q"     # on the workplan branch
-pre-release = "python -m unittest discover -s tests -q"   # on master
-post-patch-apply = "python -m unittest discover -s tests -q"   # the check, on each patch
+pre-merge = "python tests/parallel.py"          # on the workplan branch
+pre-release = "python tests/parallel.py"        # on master
+post-patch-apply = "python tests/parallel.py"   # the check, on each patch

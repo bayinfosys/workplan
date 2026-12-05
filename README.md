@@ -541,12 +541,14 @@ them. A prompt's wording changes by overriding its template, as above.
 ## Development
 
 ```bash
-python -m unittest discover -s tests
+python tests/parallel.py            # each module in its own process
+python tests/parallel.py test_hooks # one module
 ```
 
-workplans/config.toml sets this as the `pre-merge` and `pre-release`
-hooks, so `wp merge` runs it on the workplan branch before squashing,
-and `wp release` on master before a release.
+workplans/config.toml sets this as the `pre-merge`, `pre-release` and
+`post-patch-apply` hooks, so `wp merge` runs it on the workplan branch
+before squashing, `wp release` on master before a release, and `wp
+patch apply` on each patch.
 
 The tests build temporary repositories, compare each command with its
 by-hand git sequence, rehearse two clones sharing one origin, and

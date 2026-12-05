@@ -221,11 +221,10 @@ committed files.
   them with `accept` fails this; either the built files go in the
   patch or are ignored, or the rule is dropped
 
-## Fast tests
+## In-process tests
 
-The suite runs in a fraction of its time.
+Most tests run the CLI in the test's own process.
 
-- the test modules run in parallel
 - most tests call the CLI in-process; a few end-to-end tests keep a
   subprocess
 - the documents.py tests need no repository

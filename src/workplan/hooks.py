@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from collections.abc import Callable
 from typing import Any
 
@@ -63,9 +64,14 @@ def run(name: str, command: str, shell: str, args: dict, result: Any,
     if on_run:
         on_run(name, shell)
     data = args if name.startswith("pre-") else result
-    done = subprocess.run(shell, shell=True, input=json.dumps(data, default=str),
-                          capture_output=True, text=True,
-                          env=environment(name, command, args, result))
+    # The input comes from a file: a hook that exits without reading a
+    # pipe would end wp with SIGPIPE, since the CLI restores its default.
+    with tempfile.TemporaryFile("w+") as given:
+        given.write(json.dumps(data, default=str))
+        given.seek(0)
+        done = subprocess.run(shell, shell=True, stdin=given,
+                              capture_output=True, text=True,
+                              env=environment(name, command, args, result))
     if done.returncode != 0:
         output = (done.stdout + done.stderr).strip()
         after = "nothing done" if name.startswith("pre-") else \

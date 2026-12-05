@@ -11,7 +11,7 @@ import sys
 from dataclasses import dataclass
 from typing import Annotated
 
-from workplan import __version__, agent, config, git, hooks, ops, plans, route, serve
+from workplan import __version__, agent, config, git, hooks, ops, plans, route
 from workplan import reply as replies
 from workplan.git import Fail
 from workplan.registry import Flag, Positional, Registry
@@ -450,6 +450,8 @@ def cmd_install(ctx):
 
 @registry.command(help="the board, in a local web page", cli_only=True)
 def cmd_serve(ctx, *, port: Annotated[int, Flag("the port")] = 8765):
+    from workplan import serve   # the HTTP server's modules load only for this command
+
     server = serve.Server(port, registry, http_context)
     print(f"workplan serve: {server.url}", flush=True)
     print("Ctrl-C stops it.", flush=True)

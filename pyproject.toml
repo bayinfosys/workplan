@@ -39,6 +39,7 @@ wp = "workplan.cli:main"
 
 [tool.setuptools_scm]
 local_scheme = "no-local-version"
+version_file = "src/workplan/_version.py"
 
 [tool.setuptools.packages.find]
 where = ["src"]

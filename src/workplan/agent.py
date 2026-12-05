@@ -46,7 +46,7 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from workplan import git, llm, ops, plans
+from workplan import git, ops, plans
 from workplan import reply as replies
 from workplan.git import Fail
 from workplan.plans import commit_for
@@ -391,6 +391,8 @@ def run_none(workdir: Path, prompt: str, cfg: dict, action: str, target: str) ->
     attempts = max(1, int(agent["attempts"]))
     use = use_patch if action == "patch-gen" else use_files
     error = ""
+
+    from workplan import llm   # urllib and http load only when a model is called
 
     for _ in range(attempts):
         reply = llm.chat(cfg, agent["model"], messages, float(agent["timeout"]))

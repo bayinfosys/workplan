@@ -2,6 +2,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+src/workplan/_version.py
 .venv/
 workplans/*/*/output.patch
 workplans/*/*/COMMIT_MSG
