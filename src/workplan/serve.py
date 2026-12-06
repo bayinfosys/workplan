@@ -32,6 +32,8 @@ from workplan.registry import Registry
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/api.js": ("api.js", "text/javascript; charset=utf-8"),
+    "/local.js": ("local.js", "text/javascript; charset=utf-8"),
+    "/github.js": ("github.js", "text/javascript; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/review.js": ("review.js", "text/javascript; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),

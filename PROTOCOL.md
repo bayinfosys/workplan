@@ -409,6 +409,20 @@ git apply -R --check workplans/$t/output.patch             # testing
 git apply    --check workplans/$t/output.patch             # development
 ```
 
+Read from a host, without a clone, a reader sees the states every
+clone sees, from four reads:
+
+- the refs under `refs/heads/workplan/`: the open workplans and the
+  claimed tasks
+- the tree at a commit: which WORKPLAN.md and TASK.md files exist
+- the commit messages on the parent branch, and on a definition
+  branch against it: the task id lines, for `merged` and `complete`
+- the files at a commit: WORKPLAN.md's task lines, TASK.md's title
+  line and BACKLOG.md
+
+Fields that need git's parsing in a clone, such as a TASK.md's
+trailers, are not part of a host read.
+
 ## 8. Branches
 
 | Branch | Holds | From | Into |

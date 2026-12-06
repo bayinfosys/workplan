@@ -497,6 +497,24 @@ can neither read nor change anything. Operations that change the
 repository run one at a time. The server keeps no state of its own:
 everything it shows comes from the files and git.
 
+The page reads through a provider, named by `host` in its address:
+
+```text
+/?token=T                                  localhost: wp serve (the default)
+/?host=github.com&repo=OWNER/NAME          a public repository on GitHub
+/?host=github.com&repo=OWNER/NAME&branch=B with B as the parent branch
+```
+
+The GitHub provider reads a public repository from the browser, with
+no token and no server: the workplans, the tasks in the states every
+clone sees (PROTOCOL.md section 7), the documents, the diffs of
+committed tasks and workplans, and the backlog. It is read-only, loads
+once, and shows no goals, effects or trailers, which need a clone.
+GitHub allows 60 API calls an hour from one address; files come from
+raw.githubusercontent.com, which the limit does not count, and replies
+named by a commit are kept for the browser session. A private
+repository is read by cloning it and running `wp serve`.
+
 ## Templates
 
 Documents, prompts and the squash commit message are rendered from

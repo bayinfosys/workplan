@@ -89,18 +89,16 @@ A recording of the examples run, for README.md and the site.
 
 Depends: examples
 
-## Hosted board
+## Board providers
 
-The board is published from the repository, and work on it goes back
-through pull requests.
+The page reads public repositories on more hosts, and their documents'
+links work.
 
-- a GitHub Action builds the board from `wp status --json` and
-  publishes it to Pages
-- writes from the hosted board go through pull requests to
-  `workplan/<id>/task/<nnnn>`, with a fine-grained token, then OAuth
-  through a token-exchange proxy
-- the agent in GitHub Actions: a read-only job returns its result as
-  an artefact, and a separate job opens the pull request
+- a GitLab provider and a Gitea provider (Codeberg), each after
+  confirming from a browser that the host answers unauthenticated
+  cross-origin GETs
+- relative links in documents resolve to the host's file pages
+- read-only, with no tokens, as the GitHub provider
 
 ## Unwind
 

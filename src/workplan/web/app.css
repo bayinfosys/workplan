@@ -80,6 +80,9 @@ button:disabled { opacity: 0.45; cursor: default; }
   border-bottom: 1px solid var(--rule);
 }
 .brand { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; }
+.repo { margin: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.repo span { font-family: var(--serif); font-weight: 600; }
+.repo code { color: var(--muted); font-size: 0.8rem; }
 .picker select {
   font: inherit; color: inherit; background: var(--sheet);
   border: 1px solid var(--rule); border-radius: 4px; padding: 0.25rem 0.4rem;
@@ -263,6 +266,8 @@ main { padding: var(--step); }
 .item.marked { border-color: var(--action); box-shadow: inset 3px 0 0 var(--action); }
 .item h2 { font: 600 1.1rem/1.3 var(--serif); margin: 0; }
 .item .goal { font-family: var(--serif); line-height: 1.5; margin: 0; }
+.item div.goal > * { margin: 0 0 0.5rem; }
+.item div.goal > :last-child { margin-bottom: 0; }
 .item ul { margin: 0; padding-left: 1.2rem; font-size: 0.92rem; }
 .item li { margin-bottom: 0.2rem; }
 .item-foot { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }

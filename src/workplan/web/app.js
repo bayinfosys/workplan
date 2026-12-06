@@ -1,5 +1,6 @@
 // workplan serve: the shared helpers, the Board and the Backlog. The Review
-// view is in review.js. Calls the server through api.js; loads nothing else.
+// view is in review.js. Reads and writes through the provider in api.js;
+// loads nothing else.
 
 "use strict";
 
@@ -11,7 +12,6 @@ const STATES = [
 ];
 const PATCHED = ["waiting", "stale", "development", "testing"];
 const DOCS = [["Task", "TASK.md"], ["Breakdown", "BREAKDOWN.md"], ["Notes", "NOTES.md"]];
-const REFRESH_MS = 5000;
 
 const view = {
   mode: {"#backlog": "backlog", "#board": "board"}[location.hash] || "review",
@@ -155,7 +155,7 @@ function diff(text) {
 // loading
 
 async function refresh() {
-  if (!api.token) return;
+  if (!api.ready) return;
   try {
     view.workplans = await api.listWorkplan();
     if (!view.workplans.some((w) => w.id === view.selected)) {
@@ -222,6 +222,12 @@ function planState(s) {
   };
 }
 
+// The notice on a workplan the page cannot change.
+function readOnly(s, local) {
+  if (!api.capabilities.write) return "Read-only: read from " + api.label + ".";
+  return planState(s).merged ? "Merged into master. Read-only." : local;
+}
+
 function renderPicker() {
   const picker = $("picker");
   picker.innerHTML = "";
@@ -233,6 +239,7 @@ function renderPicker() {
     picker.append(option);
   }
   picker.disabled = view.busy || !view.workplans.length;
+  $("new-plan").hidden = !api.capabilities.write;
   $("new-plan").disabled = view.busy;
 }
 
@@ -240,9 +247,9 @@ function renderPlan() {
   const s = view.status;
   $("plan").hidden = !s;
   if (!s) {
-    $("board").innerHTML = api.token
-      ? '<p class="notice">No workplans yet. Choose New workplan to start one.</p>'
-      : "";
+    $("board").innerHTML = !api.ready ? ""
+      : api.capabilities.write ? '<p class="notice">No workplans yet. Choose New workplan to start one.</p>'
+      : '<p class="notice">No workplans found.</p>';
     return;
   }
   $("title").textContent = s.title || s.workplan;
@@ -251,9 +258,8 @@ function renderPlan() {
   $("goal").innerHTML = markdown(s.goal || "");
   const notice = $("read-only");
   notice.hidden = s.editable;
-  notice.textContent = planState(s).merged
-    ? "Merged into master. Read-only."
-    : "Read-only. Check out " + s.branch + " to change this workplan; the page follows the branch on its next refresh.";
+  notice.textContent = readOnly(s,
+    "Read-only. Check out " + s.branch + " to change this workplan; the page follows the branch on its next refresh.");
 
   const finished = planState(s).finished;
   $("gen-task").hidden = !s.editable;
@@ -283,6 +289,8 @@ function renderBoard() {
   for (const [state, phase] of STATES) {
     const tasks = s.tasks.filter((t) => t.state === state);
     if (state === "unknown" && !tasks.length) continue;
+    const shown = api.capabilities.states;
+    if (shown && !shown.includes(state) && !tasks.length) continue;
     widths.push(tasks.length ? "minmax(11rem, 1fr)" : "7.5rem");
     const column = document.createElement("div");
     column.className = "column " + phase;
@@ -292,7 +300,7 @@ function renderBoard() {
       const card = document.createElement("button");
       card.className = "card";
       card.setAttribute("aria-pressed", String(view.panel && view.panel.task === t.id));
-      const after = t.depends.length ? "after " + t.depends.map((d) => d.split("/")[1]).join(", ") : "";
+      const after = t.depends && t.depends.length ? "after " + t.depends.map((d) => d.split("/")[1]).join(", ") : "";
       card.innerHTML = '<span class="number">' + t.id.split("/")[1] + "</span>"
         + '<span class="name">' + esc(t.title || "(no TASK.md)") + "</span>"
         + (after ? '<span class="after">' + after + "</span>" : "");
@@ -311,8 +319,7 @@ function renderBacklog() {
   const cards = $("backlog-cards");
   cards.innerHTML = "";
   const words = view.filter.toLowerCase();
-  const shown = view.items.filter((i) => !words
-    || [i.title, i.goal, ...i.tasks].join(" ").toLowerCase().includes(words));
+  const shown = view.items.filter((i) => !words || itemWords(i).includes(words));
   if (!shown.length) {
     cards.innerHTML = '<p class="notice">' + (view.items.length
       ? "No item matches the filter." : "BACKLOG.md holds no items.") + "</p>";
@@ -321,25 +328,33 @@ function renderBacklog() {
   for (const i of shown) cards.append(itemCard(i));
 }
 
+// An item's text for the filter.
+function itemWords(i) {
+  return [i.title, i.goal === null ? i.text : i.goal, ...(i.tasks || [])].join(" ").toLowerCase();
+}
+
 function itemCard(i) {
   const card = document.createElement("article");
   card.className = "item" + (view.marked === i.name ? " marked" : "");
   card.id = "item-" + i.name;
   const open = view.expanded.has(i.name);
-  const count = i.tasks.length + (i.tasks.length === 1 ? " task" : " tasks");
   card.innerHTML = "<h2>" + esc(i.title) + "</h2>"
-    + '<p class="goal">' + inline(i.goal) + "</p>"
-    + (open ? "<ul>" + i.tasks.map((t) => "<li>" + inline(t) + "</li>").join("") + "</ul>" : "");
+    + (i.goal === null ? '<div class="goal">' + markdown(i.text.replace(/^## .*\n+/, "")) + "</div>"
+      : '<p class="goal">' + inline(i.goal) + "</p>")
+    + (open && i.tasks ? "<ul>" + i.tasks.map((t) => "<li>" + inline(t) + "</li>").join("") + "</ul>" : "");
   const foot = document.createElement("div");
   foot.className = "item-foot";
-  const toggle = button(open ? "Hide tasks" : count, true, () => {
-    if (open) view.expanded.delete(i.name); else view.expanded.add(i.name);
-    renderBacklog();
-  });
-  toggle.setAttribute("aria-expanded", String(open));
-  toggle.disabled = !i.tasks.length;
-  foot.append(toggle);
-  if (i.depends.length) {
+  if (i.tasks) {
+    const count = i.tasks.length + (i.tasks.length === 1 ? " task" : " tasks");
+    const toggle = button(open ? "Hide tasks" : count, true, () => {
+      if (open) view.expanded.delete(i.name); else view.expanded.add(i.name);
+      renderBacklog();
+    });
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.disabled = !i.tasks.length;
+    foot.append(toggle);
+  }
+  if (i.depends && i.depends.length) {
     const after = document.createElement("span");
     after.className = "after";
     after.append("Depends: ");
@@ -352,17 +367,19 @@ function itemCard(i) {
     });
     foot.append(after);
   }
-  const start = button("Start", false, () => startItem(i.name));
-  start.disabled = view.busy;
-  foot.append(start);
-  card.append(foot);
+  if (api.capabilities.write) {
+    const start = button("Start", false, () => startItem(i.name));
+    start.disabled = view.busy;
+    foot.append(start);
+  }
+  if (foot.childNodes.length) card.append(foot);
   return card;
 }
 
 function markItem(name) {
   view.marked = name;
-  if (view.filter && !view.items.some((i) => i.name === name && [i.title, i.goal, ...i.tasks]
-      .join(" ").toLowerCase().includes(view.filter.toLowerCase()))) {
+  if (view.filter && !view.items.some((i) => i.name === name
+      && itemWords(i).includes(view.filter.toLowerCase()))) {
     view.filter = $("backlog-filter").value = "";
   }
   renderBacklog();
@@ -703,9 +720,21 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && view.panel && !view.editing && !document.querySelector("dialog[open]")) closePanel();
 });
 
-if (!api.token) {
-  $("no-token").hidden = false;
+if (api.name) {
+  $("repo-name").textContent = api.name;
+  $("repo-host").textContent = api.host;
+  $("repo").hidden = false;
+}
+if (!api.capabilities.write) {
+  $("backlog-hint").textContent = "The items of workplans/BACKLOG.md, in file order, read from " + api.label + ".";
+}
+if (!api.ready) {
+  $("not-ready").textContent = api.notReady;
+  $("not-ready").hidden = false;
 } else {
   refresh();
-  setInterval(() => { if (!view.busy && !view.editing && !document.querySelector("dialog[open]")) refresh(); }, REFRESH_MS);
+  if (api.capabilities.refresh) {
+    setInterval(() => { if (!view.busy && !view.editing && !document.querySelector("dialog[open]")) refresh(); },
+      api.capabilities.refresh);
+  }
 }

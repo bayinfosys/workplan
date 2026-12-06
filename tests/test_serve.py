@@ -61,6 +61,9 @@ class Serve(unittest.TestCase):
         self.start()
         with urllib.request.urlopen(self.base + "/") as response:
             self.assertIn(b"<title>workplan</title>", response.read())
+        for name in ("api.js", "local.js", "github.js"):
+            with urllib.request.urlopen(self.base + "/" + name) as response:
+                self.assertIn(b"Provider", response.read())
         self.assertEqual(self.call("/api/workplan", token="wrong")[0], 403)
         self.assertEqual(self.call("/api/workplan", host="evil.example")[0], 403)
         self.assertEqual(self.call(f"/api/task/{wid}/0000/patch/apply", {}, token="")[0], 403)

@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>workplan</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 
 <header class="bar">
   <span class="brand">workplan</span>
+  <p id="repo" class="repo" hidden><span id="repo-name"></span> <code id="repo-host"></code></p>
   <nav class="views" aria-label="Views">
     <button id="view-review" class="quiet" aria-pressed="true">Review</button>
     <button id="view-board" class="quiet" aria-pressed="false">Board</button>
@@ -26,9 +27,7 @@
 </header>
 
 <main>
-  <p id="no-token" class="notice" hidden>Open the address that
-    <code>workplan serve</code> printed; it carries the token this page
-    needs.</p>
+  <p id="not-ready" class="notice" hidden></p>
 
   <div id="review" class="review" hidden>
     <aside id="rail" class="rail" aria-label="Workplans">
@@ -87,7 +86,7 @@
         <input id="backlog-filter" type="search" autocomplete="off">
       </label>
     </div>
-    <p class="hint">The items of workplans/BACKLOG.md, in file order. Start
+    <p id="backlog-hint" class="hint">The items of workplans/BACKLOG.md, in file order. Start
       makes a workplan from an item, and the item leaves BACKLOG.md.</p>
     <div id="backlog-cards" class="items"></div>
   </section>
@@ -184,8 +183,10 @@
   </form>
 </dialog>
 
-<script src="/api.js"></script>
-<script src="/review.js"></script>
-<script src="/app.js"></script>
+<script src="local.js"></script>
+<script src="github.js"></script>
+<script src="api.js"></script>
+<script src="review.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

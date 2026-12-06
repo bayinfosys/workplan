@@ -70,8 +70,7 @@ function renderPlanColumn() {
   $("review-remote").textContent = remoteLine(s);
   const notice = $("review-read-only");
   notice.hidden = s.editable;
-  notice.textContent = planState(s).merged ? "Merged into master. Read-only."
-    : "Read-only. Check out " + s.branch + " to change this workplan.";
+  notice.textContent = readOnly(s, "Read-only. Check out " + s.branch + " to change this workplan.");
   $("plan-edit").hidden = !s.editable || view.planEditing;
   $("plan-edit").disabled = view.busy || view.planText === null;
   if (!view.planEditing) {
@@ -189,9 +188,9 @@ function taskCard(t, editable) {
     {className: "state " + t.state, textContent: t.state}));
   card.append(head);
   card.insertAdjacentHTML("beforeend", "<h2>" + esc(t.title || "(no TASK.md)") + "</h2>"
-    + (t.effects.length ? "<ul>" + t.effects.map((e) => "<li>" + inline(e) + "</li>").join("")
+    + (t.effects && t.effects.length ? "<ul>" + t.effects.map((e) => "<li>" + inline(e) + "</li>").join("")
       + "</ul>" : "")
-    + (Object.keys(t.trailers).length ? '<p class="trailers">' + Object.entries(t.trailers)
+    + (t.trailers && Object.keys(t.trailers).length ? '<p class="trailers">' + Object.entries(t.trailers)
       .map(([k, v]) => "<span>" + esc(k) + ": " + esc(v) + "</span>").join("") + "</p>" : ""));
   if (t.state === "testing") {
     card.insertAdjacentHTML("beforeend",
@@ -279,7 +278,7 @@ function renderDiffColumn() {
   if (t.state === "unspecified") return note(body, "No TASK.md yet.");
   if (t.state === "dropped") return note(body, "Dropped.");
   if (t.state === "waiting") {
-    const open = t.depends.filter((d) => !["complete", "merged"].includes((task(d) || {}).state));
+    const open = (t.depends || []).filter((d) => !["complete", "merged"].includes((task(d) || {}).state));
     return note(body, "Waits for " + open.map((d) => d.split("/")[1]).join(", ") + ".");
   }
   if (["refinement", "stale"].includes(t.state)) {
@@ -288,7 +287,7 @@ function renderDiffColumn() {
   }
   showLoaded(body, key, () => api.showPatch(t.id), (d) =>
     '<p class="commit-line"><code>' + esc(d.commit_msg || "(no commit message)") + "</code></p>"
-    + '<pre class="stat">' + esc(d.stat) + "</pre>" + diff(d.text || ""));
+    + (d.stat ? '<pre class="stat">' + esc(d.stat) + "</pre>" : "") + diff(d.text || ""));
   if (s.editable && ["development", "testing"].includes(t.state)) body.append(patchSteps(t, number));
 }
 

@@ -1,57 +1,64 @@
-// workplan serve: one function per command the page uses, each calling
-// the command's route (see registry.py). The token comes from the page's
-// address, as workplan serve printed it.
+// The page's provider: one object, chosen by the page's address, that every
+// view reads and writes through. host defaults to localhost, which is wp serve.
+//
+//   ?token=T                                localhost: wp serve
+//   ?host=github.com&repo=OWNER/NAME        a public repository on GitHub
+//   ?host=github.com&repo=OWNER/NAME&branch=B   its parent branch B
+//
+// Every provider has the members below and returns the shapes below. A
+// field a provider cannot know is null; [] and "" mean none.
+//
+//   host, label             where the data comes from, for notices
+//   name                    the repository's name for the header, or null
+//   ready, notReady         whether it can answer, and the notice when not
+//   capabilities            {write: bool, refresh: ms or 0,
+//                            states: [state, ...] or null for all}
+//
+//   listWorkplan()          [{id, title | null, branch, source, current,
+//                             editable, merged: commit | null}]
+//   showWorkplan(id)        {workplan, title, goal | null, branch, source,
+//                            editable, tasks: [Task], next: [...] | null,
+//                            remote | null, ahead | null, behind | null, text}
+//   listTask(id)            as showWorkplan, without text
+//   showWorkplanDiff(id)    {diff}
+//   showTask(id)            Task and {documents: {"TASK.md", "BREAKDOWN.md",
+//                            "NOTES.md"}, editable}
+//   showPatch(id)           {task, state, title, commit_msg | null,
+//                            depends | null, stat | null, text}
+//   listBacklog()           [Item]
+//   showBacklog(name)       Item
+//
+//   Task: {id, title, state, detail, depends | null, effects | null,
+//          trailers | null}
+//   Item: {name, title, text, goal | null, tasks | null, depends | null,
+//          trailers | null}
+//
+// The writes reject when capabilities.write is false: addWorkplan,
+// editWorkplan, mergeWorkplan, mergeMessage, addTask, genTask, dropTask,
+// editTask, genPatch, applyPatch, acceptPatch, rejectPatch.
 
 "use strict";
 
-const api = (() => {
-  const token = new URLSearchParams(location.search).get("token") || "";
-  const one = encodeURIComponent;
-  const task = (id) => id.split("/").map(one).join("/");
+const PROVIDERS = {
+  localhost: localProvider,
+  "github.com": githubProvider,
+};
 
-  async function request(method, path, body) {
-    const response = await fetch(path, {
-      method,
-      headers: {"X-Workplan-Token": token, "Content-Type": "application/json"},
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    let reply = {};
-    try { reply = await response.json(); } catch (e) { reply = {error: response.statusText}; }
-    if (!response.ok) throw new Error(reply.error || response.statusText);
-    return reply.data;
-  }
-
-  return {
-    token,
-
-    listWorkplan: () => request("GET", "/api/workplan"),
-    showWorkplan: (id) => request("GET", "/api/workplan/" + one(id)),
-    showWorkplanDiff: (id) => request("GET", "/api/workplan/" + one(id) + "?diff=true"),
-    addWorkplan: (fields) => request("POST", "/api/workplan", fields),
-    editWorkplan: (id, text) => request("PUT", "/api/workplan/" + one(id), {text}),
-    mergeWorkplan: (id, message) =>
-      request("POST", "/api/workplan/" + one(id) + "/merge", {message}),
-    mergeMessage: (id) => request("POST", "/api/workplan/" + one(id) + "/merge", {show: true}),
-
-    listTask: (id) => request("GET", "/api/workplan/" + one(id) + "/task"),
-    showTask: (id) => request("GET", "/api/task/" + task(id)),
-    addTask: (id, title, depend) =>
-      request("POST", "/api/workplan/" + one(id) + "/task", {title, depend}),
-    // The gen routes: the agent, or {prompt: true} for a chat's prompt, or
-    // {reply} for a chat's reply.
-    genTask: (id, options = {}) =>
-      request("POST", "/api/workplan/" + one(id) + "/task/gen", options),
-    dropTask: (id) => request("DELETE", "/api/task/" + task(id)),
-    editTask: (id, doc, text) => request("PUT", "/api/task/" + task(id) + "/" + one(doc), {text}),
-
-    listBacklog: () => request("GET", "/api/backlog"),
-    showBacklog: (name) => request("GET", "/api/backlog/" + one(name)),
-
-    showPatch: (id) => request("GET", "/api/task/" + task(id) + "/patch"),
-    genPatch: (id, options = {}) =>
-      request("POST", "/api/task/" + task(id) + "/patch/gen", options),
-    applyPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/apply", {}),
-    acceptPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/accept", {}),
-    rejectPatch: (id) => request("POST", "/api/task/" + task(id) + "/patch/reject", {}),
+function noProvider(host) {
+  const refuse = () => Promise.reject(new Error("no provider for " + host));
+  const provider = {
+    host, label: host, name: null, ready: false, notReady: "No provider for host " + host + ".",
+    capabilities: {write: false, refresh: 0, states: null},
   };
+  for (const name of ["listWorkplan", "showWorkplan", "showWorkplanDiff", "listTask", "showTask",
+    "showPatch", "listBacklog", "showBacklog", "addWorkplan", "editWorkplan", "mergeWorkplan",
+    "mergeMessage", "addTask", "genTask", "dropTask", "editTask", "genPatch", "applyPatch",
+    "acceptPatch", "rejectPatch"]) provider[name] = refuse;
+  return provider;
+}
+
+const api = (() => {
+  const query = new URLSearchParams(location.search);
+  const host = query.get("host") || "localhost";
+  return Object.hasOwn(PROVIDERS, host) ? PROVIDERS[host](query) : noProvider(host);
 })();
