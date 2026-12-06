@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.8.0 (2026-12-06)
+
+### Breaking
+
+- off a workplan branch, a command that writes needs the workplan's id (simplify, 2026-12-05-simplify/0000)
+- patch drop is removed; patch reject deletes the patch, applied or not (simplify, 2026-12-05-simplify/0001)
+- route.classifier, route.model and route.timeout are removed; routing uses the rules (simplify, 2026-12-05-simplify/0002)
+
+### Added
+
+- A command that writes names its workplan (simplify, 2026-12-05-simplify/0000)
+- patch reject takes in patch drop (simplify, 2026-12-05-simplify/0001)
+- The GitHub provider (page providers, 2026-12-05-page-providers/0001)
+- The repository in the header (page providers, 2026-12-05-page-providers/0002)
+
+### Fixed
+
+- Older history in the GitHub provider (page providers, 2026-12-05-page-providers/0003)
+
+### Changed
+
+- Routing by the rules alone (simplify, 2026-12-05-simplify/0002)
+- The page's reply button, BACKLOG.md and CHANGELOG.md (simplify, 2026-12-05-simplify/0003)
+- The provider interface and the local provider (page providers, 2026-12-05-page-providers/0000)
+- Providers in the documents and the backlog (page providers, 2026-12-05-page-providers/0004)
+
 ## v0.7.1 (2026-12-05)
 
 ### Fixed
