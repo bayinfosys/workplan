@@ -486,16 +486,22 @@ A README shows it linked to the board:
 
 A README rendered elsewhere, such as PyPI's long description, and any
 other page name the card by its address on raw.githubusercontent.com,
-which serves it as `image/svg+xml`:
+which serves it as `image/svg+xml` and resolves `HEAD` to the default
+branch:
 
 ```html
 <a href="https://workplan.bayis.co.uk/board/?host=github.com&repo=OWNER/NAME">
-  <img src="https://raw.githubusercontent.com/OWNER/NAME/master/workplans/board.svg"
+  <img src="https://raw.githubusercontent.com/OWNER/NAME/HEAD/workplans/board.svg"
        alt="The workplan board of OWNER/NAME" width="600"></a>
 ```
 
 A social preview, `og:image`, takes PNG, JPEG, WebP or GIF; a site
-converts the card first, for instance with `rsvg-convert`.
+converts the card first, for instance with `rsvg-convert`. Preview bots
+read a page's tags as served and run no script, and the board is one
+file for every repository, so a board link previews workplan's own
+card. A server that reads the board's query can answer with a page
+whose `og:image` is that repository's card as a PNG; the site runs no
+such server, and gives each project in its list a page with its card.
 
 ## Templates
 

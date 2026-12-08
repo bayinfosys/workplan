@@ -60,7 +60,10 @@ class Serve(unittest.TestCase):
         wid = planned(self.repo)
         self.start()
         with urllib.request.urlopen(self.base + "/") as response:
-            self.assertIn(b"<title>workplan</title>", response.read())
+            page = response.read()
+        self.assertIn(b"<title>workplan</title>", page)
+        self.assertIn(b'<meta name="robots" content="noindex">', page)
+        self.assertRegex(page, rb'<meta property="og:image" content="https://[^"]+\.png">')
         for name in ("api.js", "local.js", "github.js"):
             with urllib.request.urlopen(self.base + "/" + name) as response:
                 self.assertIn(b"Provider", response.read())
