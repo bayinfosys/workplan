@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.8.1 (2026-12-08)
+
+### Fixed
+
+- Placeholder trailers are absent (launch, 2026-12-08-launch/0000)
+- Quitting the pager is not a failure (launch, 2026-12-08-launch/0003)
+
+### Changed
+
+- README.md introduces; REFERENCE.md holds the reference (launch, 2026-12-08-launch/0001)
+- The protocol's own version (launch, 2026-12-08-launch/0002)
+
 ## v0.8.0 (2026-12-06)
 
 ### Breaking
