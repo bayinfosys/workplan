@@ -171,5 +171,27 @@ class Serve(unittest.TestCase):
         self.assertTrue(rows[created["workplan"]]["editable"])
 
 
+    def test_the_lock_is_free_when_a_write_is_answered(self):
+        wid = planned(self.repo)
+        out = self.repo.py(f"""
+import json, threading, urllib.request
+from workplan import commands, serve
+held = []
+send = serve.Handler.reply
+def reply(self, code, data):
+    held.append(self.server.lock.locked())
+    send(self, code, data)
+serve.Handler.reply = reply
+server = serve.Server(0, commands.registry, commands.http_context)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+request = urllib.request.Request(
+    f"http://127.0.0.1:{{server.server_port}}/api/task/{wid}/0000/NOTES.md",
+    data=json.dumps({{"text": "# Notes"}}).encode(), method="PUT",
+    headers={{"X-Workplan-Token": server.token}})
+print(urllib.request.urlopen(request).status, held)
+server.shutdown()
+""").stdout
+        self.assertEqual(out.strip(), "200 [False]")
+
 if __name__ == "__main__":
     unittest.main()

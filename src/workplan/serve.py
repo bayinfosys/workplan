@@ -9,7 +9,8 @@ neither read nor write.
 Every /api request is matched to a command through the registry (see
 registry.py for the routes a command's verb and noun give). A GET runs
 alongside other requests; any other method takes the write lock, and
-gets 409 while another holds it. The server keeps nothing but the
+gets 409 while another holds it. The lock is released before the
+reply is sent. The server keeps nothing but the
 token and the lock.
 
 Replies are {"data": ...}, or {"error": "..."} with 400 for a failed
@@ -127,19 +128,22 @@ class Handler(BaseHTTPRequestHandler):
         values = registry.values(command, path_values, query, body)
 
         if method == "GET":
-            return self.answer(command, values)
+            return self.reply(*self.answer(command, values))
         if not self.server.lock.acquire(blocking=False):
             return self.reply(409, {"error": "another operation is running"})
         try:
-            self.answer(command, values)
+            code, data = self.answer(command, values)
         finally:
             self.server.lock.release()
+        self.reply(code, data)
 
-    def answer(self, command, values: dict) -> None:
+    def answer(self, command, values: dict) -> tuple[int, dict]:
+        """The status and body of a call. The caller sends them, after
+        releasing the write lock, so a client that writes again as soon
+        as it has its reply finds the lock free."""
         try:
-            data = self.server.registry.call(command, self.server.context(), values)
-            self.reply(200, {"data": data})
+            return 200, {"data": self.server.registry.call(command, self.server.context(), values)}
         except Fail as e:
-            self.reply(400, {"error": str(e)})
+            return 400, {"error": str(e)}
         except Exception as e:
-            self.reply(500, {"error": f"{type(e).__name__}: {e}"})
+            return 500, {"error": f"{type(e).__name__}: {e}"}
