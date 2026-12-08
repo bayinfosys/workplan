@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.8.2 (2026-12-08)
+
+### Added
+
+- The card renderer (board card, 2026-12-08-board-card/0000)
+- merge writes the card (board card, 2026-12-08-board-card/0001)
+
+### Fixed
+
+- The write lock is free when a reply is sent (serve lock, 2026-12-08-serve-lock/0000)
+
+### Changed
+
+- REFERENCE.md and README.md show the card (board card, 2026-12-08-board-card/0002)
+
 ## v0.8.1 (2026-12-08)
 
 ### Fixed
