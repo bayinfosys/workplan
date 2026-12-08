@@ -32,6 +32,7 @@ DEPENDS = re.compile(r"^Depends on (.+)$", re.M)    # the older dependency sente
 TITLE = re.compile(r"^# (.+)$", re.M)               # the title line of a document
 BRANCH = re.compile(r"^workplan/([^/]+)/")          # a workplan's branches
 HEADING = re.compile(r"^## (.+)$", re.M)
+PLACEHOLDER = re.compile(r"<[^<>]*>")               # a template placeholder, as a trailer's whole value
 
 
 def branch_of(wid: str) -> str:
@@ -139,12 +140,14 @@ def next_number(wid: str) -> str:
 
 def trailers(text: str) -> list[tuple[str, str]]:
     """The trailer block at the end of a document, as git reads it: the
-    (key, value) pairs of its last paragraph, in order."""
+    (key, value) pairs of its last paragraph, in order. A value that is a
+    whole template placeholder, such as <users | developers | internal>,
+    is left out."""
     out = git.run("interpret-trailers", "--parse", input=text if text.endswith("\n") else text + "\n")
     pairs = []
     for line in out.splitlines():
         key, sep, value = line.partition(":")
-        if sep:
+        if sep and not PLACEHOLDER.fullmatch(value.strip()):
             pairs.append((key.strip(), value.strip()))
     return pairs
 

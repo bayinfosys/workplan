@@ -41,9 +41,17 @@ class Trailers(unittest.TestCase):
     def test_the_template_ends_with_a_block(self):
         text = plans.render("documents", "TASK.md", id="w/0001", title="A task",
                             depends="0000", change="The change.")
-        keys = [k for k, _ in plans.trailers(text)]
-        self.assertEqual(keys, ["Depends", "Change", "Audience", "Breaking"])
+        self.assertIn("\nChange: <", text)
+        self.assertIn("\nBreaking: <", text)
+        self.assertEqual(plans.trailers(text), [("Depends", "0000")])
         self.assertEqual(plans.depends_of(text, "w"), ["w/0000"])
+        self.assertIsNone(plans.trailer(text, "Breaking"))
+
+    def test_a_placeholder_value_is_absent(self):
+        text = TASK + "Depends: none\nChange: <feat | fix>\nAudience: users\nBreaking: <what breaks>\n"
+        self.assertEqual(plans.trailers(text), [("Depends", "none"), ("Audience", "users")])
+        self.assertEqual(plans.trailer(TASK + "Breaking: X <a> is now <b>\n", "Breaking"),
+                         "X <a> is now <b>")
 
     def test_depends_from_the_sentence(self):
         self.assertEqual(plans.depends_of(TASK + "Depends on 0001, 0003.\n", "w"),

@@ -87,4 +87,4 @@ wp merge && wp publish
   `task gen` and `patch gen` as soon as they are due. Accepting each
   patch and merging stay with you.
 
-The commands and their options are in [README.md](README.md).
+The commands and their options are in [REFERENCE.md](REFERENCE.md).

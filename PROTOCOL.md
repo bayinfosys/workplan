@@ -1,8 +1,8 @@
 # The workplan protocol
 
-Version 0.3. The protocol is pre-1.0: until 1.0 it changes without
-compatibility between versions. Its version follows the minor version
-of the `workplan` package.
+Version 0.4. The protocol is pre-1.0: until 1.0 it changes without
+compatibility between versions. Its version is its own, and changes
+with a file format, a state or a command's git steps.
 
 A `WORKPLAN.md` is a unit of work stored in the git repository of a
 project. Each workplan is broken down into a series of tasks, each
@@ -29,7 +29,7 @@ no co-ordination outside standard git processes.
 This document defines the files, their formats, the states and the
 branches, then gives each protocol command as the git commands it
 performs. The `workplan` command, `wp`, implements it; its usage is in
-README.md.
+REFERENCE.md.
 
 | Term | Meaning |
 |---|---|
@@ -355,7 +355,7 @@ agents write files and do not commit.
 
 The project's tests run before the squash merge and before a release,
 and the maintainer may run them at any step before. The `workplan`
-command runs them as the pre-merge and pre-release hooks (README.md,
+command runs them as the pre-merge and pre-release hooks (REFERENCE.md,
 Hooks). Each accepted task leaves them
 passing.
 
@@ -519,8 +519,8 @@ Each protocol command of the `workplan` command, `wp`, is given below
 as the git commands it performs, in order. A line starting with `#`
 is a step for an editor, a person or an agent. The supporting
 commands, which read git or run the library and change nothing in the
-protocol, are in README.md. The `workplan` command also runs a
-configured hook before and after each protocol command (README.md,
+protocol, are in REFERENCE.md. The `workplan` command also runs a
+configured hook before and after each protocol command (REFERENCE.md,
 Hooks).
 
 The blocks use these variables:
@@ -629,7 +629,7 @@ commit it and tag that commit, with the parent branch checked out, no
 changes to tracked files, and at least one workplan merged since the
 latest tag. The section is the one `wp changelog --version $v` prints:
 the squash commits with a Workplan trailer since the latest tag, and
-their tasks' trailer blocks (README.md, Changelog). The project's
+their tasks' trailer blocks (REFERENCE.md, Changelog). The project's
 tests run before it, as the pre-release hook. Nothing is pushed;
 `wp publish` does that.
 
@@ -659,7 +659,7 @@ git commit     -m "$w add $n" -- $t workplans/$w/WORKPLAN.md
 
 New tasks written from WORKPLAN.md by any author, with the workplan's
 branch checked out. The `workplan` command runs an agent in a worktree
-(README.md, Agents); the protocol fixes the files it leaves. With a
+(REFERENCE.md, Agents); the protocol fixes the files it leaves. With a
 chat, `--prompt` prints the prompt, and `--reply FILE` writes the new
 tasks in its reply (section 3, Replies).
 
@@ -692,7 +692,7 @@ git commit     -m "$w drop $n" -- workplans/$w/WORKPLAN.md
 ## wp patch gen
 
 A patch produced from TASK.md and BREAKDOWN.md by any author. The
-`workplan` command runs an agent in a worktree (README.md, Agents);
+`workplan` command runs an agent in a worktree (REFERENCE.md, Agents);
 the protocol fixes the files it leaves. With a chat, `--prompt` prints
 the prompt, and `--reply FILE` takes its reply (section 3, Replies):
 the diff is applied to the head of $b in a worktree, and the diff git

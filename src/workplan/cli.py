@@ -17,10 +17,14 @@ def page(text: str) -> None:
         sys.stdout.write(text)
         return
     pager = shlex.split(os.environ.get("PAGER", "less -R"))
+    # A pager quit before the end closes its input; that is not a failure.
+    previous = signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     try:
         subprocess.run(pager, input=text, text=True)
     except FileNotFoundError:
         sys.stdout.write(text)
+    finally:
+        signal.signal(signal.SIGPIPE, previous)
 
 
 def main(argv: list[str] | None = None) -> int:

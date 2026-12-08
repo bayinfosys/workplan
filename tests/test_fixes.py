@@ -105,6 +105,16 @@ class Guards(unittest.TestCase):
                                        "--format=%(trailers:key=BREAKING-CHANGE,valueonly)"),
                          "app.txt grows")
 
+    def test_template_placeholders_leave_no_trailer(self):
+        wid = self.ready()
+        task = f"workplans/{wid}/0000/TASK.md"
+        self.repo.write(task, self.repo.read(task)
+                        + "\nChange: <feat | fix>\nBreaking: <what breaks, in a sentence>\n")
+        self.repo.commit_all("placeholders")
+        self.assertNotIn("BREAKING-CHANGE", self.repo.wp("merge", "--show").stdout)
+        self.repo.wp("merge")
+        self.assertNotIn("<", self.repo.wp("changelog").stdout)
+
     def test_merge_runs_the_pre_merge_hook_on_the_branch(self):
         wid = self.ready()
         result = self.repo.wp("merge", env={"WORKPLAN_HOOK_PRE_MERGE": "grep -q goodbye app.txt"})

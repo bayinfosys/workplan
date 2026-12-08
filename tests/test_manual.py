@@ -1,6 +1,9 @@
 """Manual mode: prompts for a chat, and its replies pasted back."""
 
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,6 +34,23 @@ class Manual(unittest.TestCase):
 
     def next_line(self) -> str:
         return self.repo.wp("status").stdout.rstrip("\n").splitlines()[-1]
+
+    def test_quitting_the_pager_early_is_not_a_failure(self):
+        wid = planned(self.repo)
+        added = "".join(f"+line {i}\n" for i in range(20000))
+        reply = Path(self.tmp.name) / "reply.md"
+        reply.write_text(f"{wid}/0000 A long change\n\n--- a/app.txt\n+++ b/app.txt\n"
+                         f"@@ -1 +1,20001 @@\n hello\n{added}")
+        self.repo.wp("patch", "gen", "0000", "--reply", str(reply))
+        main, tty = os.openpty()
+        try:
+            result = subprocess.run([sys.executable, "-m", "workplan", "patch", "show", "0000"],
+                                    cwd=self.repo.path, stdout=tty, stderr=subprocess.PIPE,
+                                    text=True, env=self.repo.env({"PAGER": "true"}))
+        finally:
+            os.close(tty)
+            os.close(main)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_status_with_no_tasks(self):
         wid = planned(self.repo, tasks=0)
