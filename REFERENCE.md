@@ -207,6 +207,7 @@ environment only.
 |---|---|---|
 | `parent` | `WORKPLAN_PARENT` | `master`; `init` writes the branch checked out |
 | `remote` | `WORKPLAN_REMOTE` | `origin` |
+| `card` | `WORKPLAN_CARD` | `false`; `init` writes `true` |
 | `llm.api_base` | `WORKPLAN_API_BASE` | `http://localhost:8000/v1` |
 | `llm.api_key_env` | | `WORKPLAN_API_KEY` |
 | `llm.params` | | `{}`, added to each request body |
@@ -467,6 +468,34 @@ GitHub allows 60 API calls an hour from one address; files come from
 raw.githubusercontent.com, which the limit does not count, and replies
 named by a commit are kept for the browser session. A private
 repository is read by cloning it and running `wp serve`.
+
+## Card
+
+With `card = true`, which `wp init` writes, each `wp merge` writes
+`workplans/board.svg` and commits it in the squash commit: the
+repository's name, then Backlog, In progress and Merged, each with its
+count and up to five cards, and the date of the merge. A workplan
+started after the last merge is in progress on the card from the next
+merge. `WORKPLAN_CARD=false` turns it off for one command.
+
+A README shows it linked to the board:
+
+```markdown
+[![The board](workplans/board.svg)](https://workplan.bayis.co.uk/board/?host=github.com&repo=OWNER/NAME)
+```
+
+A README rendered elsewhere, such as PyPI's long description, and any
+other page name the card by its address on raw.githubusercontent.com,
+which serves it as `image/svg+xml`:
+
+```html
+<a href="https://workplan.bayis.co.uk/board/?host=github.com&repo=OWNER/NAME">
+  <img src="https://raw.githubusercontent.com/OWNER/NAME/master/workplans/board.svg"
+       alt="The workplan board of OWNER/NAME" width="600"></a>
+```
+
+A social preview, `og:image`, takes PNG, JPEG, WebP or GIF; a site
+converts the card first, for instance with `rsvg-convert`.
 
 ## Templates
 

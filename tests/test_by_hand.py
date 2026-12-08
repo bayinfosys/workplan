@@ -140,7 +140,7 @@ class ByHand(unittest.TestCase):
             repo.wp("patch", "gen", "0000", env=self.env)
             repo.wp("patch", "accept", "0000")
 
-        self.tool.wp("merge")
+        self.tool.wp("merge", env={"WORKPLAN_CARD": "false"})   # the card is not the protocol's
         msg = Path(self.tmp.name) / "msg"
         self.hand.sh(
             f"w={wid}; b=workplan/$w/definition\n"

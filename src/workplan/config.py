@@ -15,6 +15,7 @@ from workplan.git import Fail
 DEFAULTS = {
     "parent": "master",
     "remote": "origin",
+    "card": False,
     "llm": {
         "api_base": "http://localhost:8000/v1",
         "api_key_env": "WORKPLAN_API_KEY",
@@ -40,6 +41,7 @@ HOOK_PREFIX = "WORKPLAN_HOOK_"     # WORKPLAN_HOOK_PRE_MERGE sets hooks.pre-merg
 OVERRIDES = {
     "WORKPLAN_PARENT": (None, "parent", str),
     "WORKPLAN_REMOTE": (None, "remote", str),
+    "WORKPLAN_CARD": (None, "card", lambda v: v.strip().lower() in ("1", "true", "yes")),
     "WORKPLAN_API_BASE": ("llm", "api_base", str),
     "WORKPLAN_ROUTE_DISPATCH": ("route", "dispatch", str),
     "WORKPLAN_AGENT": ("agent", "name", str),

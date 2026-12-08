@@ -27,6 +27,8 @@ workplan UI, and any public GitHub repository that follows it can be
 viewed in the browser with nothing installed:
 [workplan's own board](https://workplan.bayis.co.uk/board/?host=github.com&repo=bayinfosys/workplan).
 
+[![workplan's board: its backlog, the workplans in progress and those merged](https://raw.githubusercontent.com/bayinfosys/workplan/master/workplans/board.svg)](https://workplan.bayis.co.uk/board/?host=github.com&repo=bayinfosys/workplan)
+
 This tool supports decentralised, AI-assisted teamwork by building on
 git. It adds a protocol defining the steps and how people and agents
 take part in them, and nothing else.

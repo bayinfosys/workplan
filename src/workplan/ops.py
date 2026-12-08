@@ -14,9 +14,12 @@ import tempfile
 import textwrap
 from pathlib import Path
 
+from workplan import card as cards
 from workplan import git, plans
 from workplan.git import Fail
 from workplan.plans import commit_for, master_ref, patch_applied, state
+
+CARD = plans.ROOT / "board.svg"
 
 PROJECT_FILES = ("README.md", "PRINCIPLES.md", "BACKLOG.md", "config.toml", "dispatch.sh")
 
@@ -335,6 +338,33 @@ def workplans(master: str) -> list[dict]:
     return sorted(rows, key=lambda row: (order.get(row["id"], len(order)), row["id"]))
 
 
+def label(remote: str) -> str:
+    """The repository's label for the card: OWNER/NAME from the remote's
+    URL, else the name of the top-level folder."""
+    url = git.run("remote", "get-url", remote) if git.ok("remote", "get-url", remote) else ""
+    if m := re.search(r"[:/]([^/:]+/[^/:]+?)(?:\.git)?/*$", url):
+        return m[1]
+    return git.toplevel().name
+
+
+def board(master: str, merging: str | None = None, remote: str = "origin",
+          day: str | None = None) -> str:
+    """The card's SVG: the backlog, the workplans not merged and those
+    merged, newest first. merging names a workplan whose squash commit is
+    being made; it counts as merged, newest."""
+    rows = workplans(master)
+    merged = [r for r in rows if r["merged"]] + [r for r in rows if r["id"] == merging
+                                                 and not r["merged"]]
+    active = [r for r in rows if not r["merged"] and r["id"] != merging]
+
+    def title(row: dict) -> str:
+        return row["title"] or row["id"]
+
+    return cards.render(label(remote), [i["title"] for i in plans.items()],
+                        [title(r) for r in active], [title(r) for r in reversed(merged)],
+                        day or datetime.date.today().isoformat())
+
+
 def document(wid: str, name: str) -> dict:
     """WORKPLAN.md or a task file, from the tree or the workplan's branch."""
     if not plans.ID.fullmatch(wid) or not DOCUMENT.fullmatch(name):
@@ -617,10 +647,13 @@ def merge_check(arg: str | None, master: str) -> str:
     return branch
 
 
-def merge(arg: str | None, master: str, edit: bool = True, message: str | None = None) -> dict:
+def merge(arg: str | None, master: str, edit: bool = True, message: str | None = None,
+          card: bool = False, remote: str = "origin") -> dict:
     """Squash workplan/<id>/definition into master, with the branch
     checked out. The message is the one given, or the SQUASH_COMMIT_MSG
-    template rendered and opened in the editor, as git commit does.
+    template rendered and opened in the editor, as git commit does. With
+    card, workplans/board.svg is written after the squash and committed
+    with it.
 
     Every listed task must be committed or dropped, and the branch must
     contain master. On any failure, master and the tree are restored; on
@@ -638,6 +671,9 @@ def merge(arg: str | None, master: str, edit: bool = True, message: str | None =
         git.run("switch", "-q", master)
         try:
             git.run("merge", "--squash", branch)
+            if card:
+                CARD.write_text(board(master, wid, remote), encoding="utf-8")
+                git.run("add", "--", str(CARD))
             if edit and message is None:
                 git.interactive("commit", "-q", "-e", "-F", str(draft))
             else:

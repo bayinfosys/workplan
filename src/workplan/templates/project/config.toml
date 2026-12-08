@@ -4,6 +4,7 @@
 
 parent = "master"      # the branch workplans start from and merge into
 remote = "origin"      # the remote publish pushes to
+card = true            # merge writes workplans/board.svg, the board as a picture
 
 [llm]
 # Any OpenAI-compatible endpoint; requests go to <api_base>/chat/completions.

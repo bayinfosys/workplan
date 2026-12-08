@@ -251,7 +251,8 @@ def cmd_merge_workplan(ctx, *, workplan: WORKPLAN = None,
                        show: Annotated[bool, Flag("print the message; merge nothing")] = False):
     if show:
         return {"message": ops.merge_message(workplan, ctx.master)}
-    return ops.merge(workplan, ctx.master, edit=ctx.interactive, message=message)
+    return ops.merge(workplan, ctx.master, edit=ctx.interactive, message=message,
+                     card=ctx.cfg["card"], remote=ctx.cfg["remote"])
 
 
 @registry.command(help="push the parent branch and each tag on HEAD, then delete the "
