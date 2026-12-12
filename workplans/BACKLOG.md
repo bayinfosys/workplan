@@ -171,11 +171,10 @@ parsing of documents is apart from the repository.
 
 - src/workplan/ops/: workplan.py, task.py, patch.py, and release.py
   with the changelog
-- documents.py: sections, trailers, titles and task lines, as pure
-  functions of text, with tests that need no repository
+- documents.py, from document-model, beside the ops modules
 - plans.py keeps the repository queries
 
-Depends: command-protocol
+Depends: command-protocol, document-model
 
 ## Routing in the package
 
@@ -392,3 +391,169 @@ The page shows the issues as the Backlog page shows the items.
 - the cards are read-only, as the Backlog page's are
 
 Depends: issue-commands
+
+## Serve jobs
+
+`wp serve` runs each long operation as a job on a worker thread, and
+the page reads the repository's state from one route.
+
+- jobs: patch apply, patch accept, patch gen and task gen with the
+  agent, merge and publish; the POST returns 202 with the job record
+  (the command, the task or workplan, the step, the start time)
+- the job holds the write lock and updates its step as it runs:
+  applying, the hook and its command, awaiting the agent and the
+  attempt, merging; a 409 names the running job
+- `GET /api/status`: the running job or null, and the checked-out
+  branch
+- task_status on the server, the first that holds: busy, a job on
+  the task; failed, the last job on the task failed, with its error;
+  complete, complete or merged; blocked, a dependency neither
+  complete nor merged; waiting, all else; `GET /api/task/<id>/status`
+  returns it and the workplan listings carry it; review.js no longer
+  works out blocked
+- serve prints one line on stderr per write and per hook: the time,
+  the command, the task, the status and the seconds taken
+- Ctrl-C with a job running names the job; a second Ctrl-C ends the
+  hook's process group
+- REFERENCE.md's page section describes jobs and the status route
+- open: the job record and the last failure are the server's state,
+  as the lock is, and end with it; PRINCIPLES.md's "no command keeps
+  state of its own" names that exception, or a failure is kept only
+  until its job's reply is read
+
+## Task card status
+
+Each task card shows its status from the server, and a busy card
+shows the step that is running.
+
+- an icon in the card's top-left corner: waiting, a circle; busy, an
+  open ring turning, still under prefers-reduced-motion; blocked, a
+  cross; failed, a warning triangle; complete, a tick
+- the icons are SVG files in src/workplan/web/icons/, drawn with CSS
+  mask-image and coloured in app.css, each with a text label for
+  screen readers; package data and serve's files include them
+- a busy card shows its job's step and the time elapsed; the page
+  polls `GET /api/status` while a job runs, and finds the job again
+  after a reload
+- every write control is disabled while a job runs, with the job as
+  the reason
+- Copy prompt says on the button that the prompt was copied; the
+  prompt shows in a section that opens and closes
+- Set up agent in place of Gen patch when the agent cannot run: the
+  agent and llm settings, whether the key's variable is set, whether
+  the endpoint answers, checked on the click, and the settings to
+  change; keys stay in the environment
+- the GitHub provider gives no status, and its cards no icon
+
+Depends: serve-jobs
+
+## Column folds
+
+The review view's rail, plan column and diff column fold to strips,
+so the tasks and the diff can take the width.
+
+- a folded column is a narrow strip with a chevron and its name set
+  vertically; a click anywhere on the strip unfolds it
+- the rail and the plan column fold to the left, the diff column to
+  the right; the tasks column does not fold
+- the chevron is an icon file in src/workplan/web/icons/; each fold
+  has aria-expanded and a label
+- the folds are kept per browser in localStorage, read and written in
+  try/catch; they replace the Hide buttons of the rail and the diff
+  column
+- the plan column scrolls on its own, as the tasks and diff columns
+  do
+- below the 60rem breakpoint the columns stack, as now
+
+## Workplan bar
+
+The workplan's operations sit in one bar above the review columns,
+each enabled by the server's check for it.
+
+- the bar: Tasks n/m, the tasks complete or dropped of those listed;
+  Gen tasks; Merge; Publish
+- the workplan's show result carries `{ready, reason}` for merge, from
+  merge_check, and for publish, from publish_check, split out of
+  ops.publish as merge_check is out of merge
+- a button that is not ready is disabled, with its reason beside it
+- `wp publish --show`: the commits pushed to the parent, the tags and
+  the remote branches deleted, writing nothing; Publish opens a dialog
+  from it
+- local.js gains publishWorkplan; the plan column's action row goes
+
+Depends: serve-jobs
+
+## Hook stream
+
+The page shows a hook's output as it runs, in a pane on the busy task
+card; the lines are gone when the job ends.
+
+- the job reads the hook's standard output and error line by line
+  into a bounded buffer
+- a route returns the lines after an offset; the page polls it while
+  the job runs
+- a failure keeps the tail in the error, as now
+- to explore: the buffer's size, ANSI colour, a hook that writes
+  megabytes
+
+Depends: serve-jobs
+
+## Document model
+
+One module reads and writes the Markdown documents, with a schema for
+each kind, so a document can be checked and formatted.
+
+- documents.py, standard library only: parse(text) gives the blocks
+  with their line spans: the title, the preamble, `## ` sections,
+  paragraphs, lists with their continuation lines, fences, task lines
+  and trailers
+- a dataclass for each kind (Workplan, Task, Breakdown, Notes,
+  Backlog, BacklogItem, TaskLine, Trailers), built from the blocks;
+  building it is the schema check, with typing.Literal for trailer
+  values; an error names the file and the line; trailers are read
+  with git interpret-trailers, as now
+- it reads what PROTOCOL.md allows and is no stricter: a document
+  written by hand to the protocol reads
+- first, it replaces the readers and writers in plans.py and ops.py
+  (sections, section_span, item_blocks, item_name, items, item,
+  title_of, effects_of, goal_of, workplan_title_of, listed,
+  add_task_line, move_task_line, trailers, trailer, depends_of,
+  backlog_context: 162 lines) with no change of behaviour; a test
+  reads and writes back every document in the repository, the
+  templates and the fixtures, unchanged; the task's summary gives the
+  line count before and after, and the rest goes ahead on that count
+- `wp check [PATH]`: the protocol's rules only, each naming its
+  section of PROTOCOL.md: required sections, task lines, unique item
+  names, Depends naming items that exist, trailer values, placeholders
+  left in
+- `wp fmt [--check] [PATH]`: the canonical form, the form PROTOCOL.md's
+  examples show, with no wrapping; `fmt = true` in config.toml, as
+  card is, formats the documents commands write; with it off, a
+  command changes only the lines it edits
+- WORKPLAN.md edits keep the title and the task lines
+- a `## ` line inside a fence is text: PROTOCOL.md section 1 says so,
+  its awk example changes, and the protocol version with them
+- the dataclasses give the API's shapes, in place of the comment in
+  api.js
+- mdformat was weighed: it escapes `<...>` placeholders and rewrites
+  the prompt templates; it stays an option, as a hook, for README.md,
+  REFERENCE.md and PROTOCOL.md
+- open: whether an edit may move a task line between Tasks and
+  Dropped, or only `wp task drop` does
+
+## Backlog edits
+
+Backlog items are added, edited and dropped by command, as tasks are.
+
+- `wp backlog add TITLE`: the editor, `--text` or `--reply`, from an
+  item template; commit
+- `wp backlog edit NAME`: the editor or `--text`; commit
+- `wp backlog drop NAME`: refused while another item's Depends names
+  it; commit
+- the Backlog page gains Add, Edit and Drop
+- PROTOCOL.md gives their git steps
+- open: on a workplan branch the change reaches the parent with the
+  squash; on the parent it is a commit of its own, as `wp release`
+  makes
+
+Depends: document-model
