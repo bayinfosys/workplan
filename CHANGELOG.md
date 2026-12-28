@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.8.3 (2026-12-28)
+
+### Added
+
+- The board page's description and preview (board preview, 2026-12-08-board-preview/0000)
+
+### Fixed
+
+- Stop at a rate limit, and report failed reads (board requests, 2026-12-28-board-requests/0000)
+- Task titles from WORKPLAN.md (board requests, 2026-12-28-board-requests/0001)
+- Keep raw files, and read only those that exist (board requests, 2026-12-28-board-requests/0002)
+- The default branch without a call (board requests, 2026-12-28-board-requests/0003)
+- Draw each reply as it arrives, and keep what was read (board requests, 2026-12-28-board-requests/0004)
+
+### Changed
+
+- REFERENCE.md: HEAD in the card snippet, and board previews (board preview, 2026-12-08-board-preview/0001)
+- Server and page items in BACKLOG.md (feedback backlog, 2026-12-12-feedback-backlog/0000)
+- Document model and Backlog edits in BACKLOG.md (feedback backlog, 2026-12-12-feedback-backlog/0001)
+
 ## v0.8.2 (2026-12-08)
 
 ### Added
