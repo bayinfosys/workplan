@@ -24,8 +24,10 @@ function renderRail() {
   body.innerHTML = "";
   const backlog = button("Backlog", true, () => show("backlog"));
   backlog.className = "quiet rail-backlog";
-  backlog.append(Object.assign(document.createElement("span"),
-    {className: "count", textContent: view.items.length + " items"}));
+  if (view.items) {
+    backlog.append(Object.assign(document.createElement("span"),
+      {className: "count", textContent: view.items.length + " items"}));
+  }
   body.append(backlog);
   const current = view.workplans.filter((w) => !w.merged);
   const merged = view.workplans.filter((w) => w.merged).reverse();

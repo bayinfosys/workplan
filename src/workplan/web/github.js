@@ -1,17 +1,17 @@
 // The github.com provider: a public repository, read through GitHub's API and
 // its raw files, with no token. It reads what PROTOCOL.md defines as text:
 // the task lines of WORKPLAN.md, the task id lines of commit messages, which
-// TASK.md files exist, their title lines, and the items of BACKLOG.md. What
-// the library parses
+// TASK.md files exist, and the items of BACKLOG.md. What the library parses
 // (goals, effects, trailers, depends) is null; patches are working files of a
 // clone, so the states that need one never occur.
 //
 //   ?host=github.com&repo=OWNER/NAME[&branch=BRANCH]
 //
 // branch is the parent branch; without it, the repository's default branch.
-// Without a token GitHub allows 60 API calls an hour from one address. Files
-// come from raw.githubusercontent.com, which the limit does not count, and
-// replies named by a commit are kept for the browser session.
+// Without a token GitHub allows 60 API calls an hour from one address, and
+// limits the files of raw.githubusercontent.com separately. After a limit,
+// nothing is sent to that host until the limit ends. Replies and files
+// named by a commit are kept for the browser session.
 
 "use strict";
 
@@ -26,16 +26,47 @@ function githubProvider(query) {
   const PAGES = 5;
   const fixed = /^[0-9a-f]{40}/;   // a URL named by commits does not change
 
-  let branch = query.get("branch") || "";
+  const branch = query.get("branch") || "";   // GitHub lists the default branch for ""
+  const from = branch || "the default branch";
   let loading = null;
   const workplanReads = {};
   const commits = {};   // task id -> the commit that holds it
+  const limits = {};    // host -> when its rate limit ends, in ms
 
   function remember(url) {
     try { return JSON.parse(sessionStorage.getItem("wp " + url)); } catch (e) { return null; }
   }
   function keep(url, value) {
     try { sessionStorage.setItem("wp " + url, JSON.stringify(value)); } catch (e) { /* full */ }
+  }
+
+  // When the limit in a reply ends, in ms, or 0 for a reply that is not one.
+  function limitEnd(response) {
+    const wait = Number(response.headers.get("retry-after"));
+    const spent = response.headers.get("x-ratelimit-remaining") === "0";
+    if (response.status !== 429 && !(response.status === 403 && (wait || spent))) return 0;
+    if (wait) return Date.now() + 1000 * wait;
+    const reset = spent && 1000 * Number(response.headers.get("x-ratelimit-reset"));
+    return reset || Date.now() + 60000;
+  }
+
+  // Every request goes through here; a limited host is sent nothing.
+  async function send(url, options) {
+    const host = new URL(url).host;
+    const refuse = () => {
+      throw new Error("GitHub limits requests from this address. Nothing more is sent to "
+        + host + " until " + new Date(limits[host]).toLocaleTimeString() + ".");
+    };
+    limits[host] = limits[host] || remember("limit " + host) || 0;
+    if (Date.now() < limits[host]) refuse();
+    const response = await fetch(url, options);
+    const end = limitEnd(response);
+    if (end) {
+      limits[host] = end;
+      keep("limit " + host, end);
+      refuse();
+    }
+    return response;
   }
 
   async function get(path, diff) {
@@ -45,15 +76,9 @@ function githubProvider(query) {
       const kept = remember(url);
       if (kept !== null) return kept;
     }
-    const response = await fetch(API + path,
+    const response = await send(API + path,
       {headers: {Accept: diff ? "application/vnd.github.diff" : "application/vnd.github+json"}});
     if (!response.ok) {
-      const left = response.headers.get("x-ratelimit-remaining");
-      if (left === "0") {
-        const reset = new Date(1000 * Number(response.headers.get("x-ratelimit-reset")));
-        throw new Error("GitHub's limit of 60 calls an hour is used up until "
-          + reset.toLocaleTimeString() + ". Reloading uses no more.");
-      }
       let message = response.statusText;
       try { message = (await response.json()).message || message; } catch (e) { /* not JSON */ }
       throw new Error("github.com " + repo + ": " + message + " (" + response.status + ")");
@@ -63,9 +88,17 @@ function githubProvider(query) {
     return value;
   }
 
+  // A file's text, or "" when the commit does not hold it.
   async function raw(ref, path) {
-    const response = await fetch(RAW + ref + "/" + path);
-    return response.ok ? response.text() : null;
+    const url = RAW + ref + "/" + path;
+    const kept = remember(url);
+    if (kept !== null) return kept;
+    const response = await send(url);
+    if (response.status === 404) return "";
+    if (!response.ok) throw new Error("github.com " + repo + ": " + path + " (" + response.status + ")");
+    const text = await response.text();
+    keep(url, text);
+    return text;
   }
 
   const lines = (messages) => {
@@ -86,12 +119,12 @@ function githubProvider(query) {
     if (loading) return loading;
     loading = (async () => {
       if (!ok) throw new Error("repo must be OWNER/NAME");
-      if (!branch) branch = (await get("")).default_branch;
       const messages = [];
       let head = null;
       let paths = null;
       for (let page = 1; page <= PAGES; page++) {
-        const commits = await get("/commits?sha=" + encodeURIComponent(branch) + "&per_page=100&page=" + page);
+        const commits = await get("/commits?per_page=100&page=" + page
+          + (branch ? "&sha=" + encodeURIComponent(branch) : ""));
         if (!head && commits.length) {
           head = commits[0].sha;
           paths = await tree(head);
@@ -101,7 +134,7 @@ function githubProvider(query) {
         const waiting = [...paths.keys()].some((id) => !(id in merged));
         if (commits.length < 100 || !waiting) break;
       }
-      if (!head) throw new Error("github.com " + repo + ": no commits on " + branch);
+      if (!head) throw new Error("github.com " + repo + ": no commits on " + from);
       const open = {}, claims = new Set();
       for (const r of await get("/git/matching-refs/heads/workplan/")) {
         const m = r.ref.match(/^refs\/heads\/workplan\/([^/]+)\/(definition|task\/(\d{4}))$/);
@@ -148,8 +181,8 @@ function githubProvider(query) {
       const sha = r.open[id];
       const ref = sha || r.head;
       const files = sha ? (await tree(sha)).get(id) : r.paths.get(id);
-      if (!files) throw new Error("no workplan " + id + " on " + (sha ? "its branch" : branch));
-      const text = await raw(ref, "workplans/" + id + "/WORKPLAN.md") || "";
+      if (!files) throw new Error("no workplan " + id + " on " + (sha ? "its branch" : from));
+      const text = await raw(ref, "workplans/" + id + "/WORKPLAN.md");
       const complete = sha
         ? lines((await get("/compare/" + r.head + "..." + sha)).commits.map((c) => [c.sha, c.commit.message]))
         : {};
@@ -170,15 +203,8 @@ function githubProvider(query) {
         commits[tid] = commit;
         return {id: tid, title, state, detail, depends: null, effects: null, trailers: null};
       });
-      // A task's title is TASK.md's title line; WORKPLAN.md's line without one.
-      await Promise.all(tasks.map(async (t) => {
-        const n = t.id.split("/")[1];
-        if (!files.has(n + "/TASK.md")) return;
-        const m = (await raw(ref, "workplans/" + id + "/" + n + "/TASK.md") || "").match(/^# (.+)$/m);
-        if (m) t.title = m[1].trim();
-      }));
       const title = (text.match(/^# Workplan \S+: (.*)$/m) || [null, id])[1].trim();
-      return {id, ref, sha, text, tasks, title};
+      return {id, ref, sha, files, text, tasks, title};
     })();
     workplanReads[id].catch(() => { delete workplanReads[id]; });
     return workplanReads[id];
@@ -204,7 +230,7 @@ function githubProvider(query) {
 
   async function backlog() {
     const r = await load();
-    const text = await raw(r.head, "workplans/BACKLOG.md") || "";
+    const text = await raw(r.head, "workplans/BACKLOG.md");
     return text.split(/^(?=## )/m).slice(1).map((block) => {
       const title = block.split("\n")[0].slice(3).trim();
       return {name: slug(title), title, text: block.trimEnd() + "\n",
@@ -254,7 +280,8 @@ function githubProvider(query) {
       const {w, t, n} = await task(tid);
       const documents = {};
       for (const name of ["TASK.md", "BREAKDOWN.md", "NOTES.md"]) {
-        documents[name] = await raw(w.ref, "workplans/" + w.id + "/" + n + "/" + name) || "";
+        documents[name] = w.files.has(n + "/" + name)
+          ? await raw(w.ref, "workplans/" + w.id + "/" + n + "/" + name) : "";
       }
       return {...t, documents, editable: false};
     },

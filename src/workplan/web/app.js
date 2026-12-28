@@ -25,11 +25,13 @@ const view = {
   diff: {key: null, data: null, error: null},   // what the diff column last loaded
   diffDrawn: null,      // what the diff column last drew, so a refresh keeps typed text
   drafts: {},           // replies typed into the diff column, by task
-  items: [],            // the items of BACKLOG.md
+  items: null,          // the items of BACKLOG.md, once read
   filter: "",
   expanded: new Set(),  // names of items showing their tasks
   marked: null,         // the item a Depends link last pointed to
   workplans: [],
+  loaded: false,        // whether workplans has been read
+  readError: "",        // why the last refresh failed, or ""
   selected: null,       // workplan id
   status: null,         // ops.status for the selected workplan
   panel: null,          // {kind: "task", task} or {kind: "plan"}
@@ -154,28 +156,47 @@ function diff(text) {
 // ---------------------------------------------------------------------------
 // loading
 
+// Reads the page's data, drawing each part the page does not show yet as it
+// arrives. A failed read leaves what was read before.
 async function refresh() {
   if (!api.ready) return;
+  let error = "";
   try {
     view.workplans = await api.listWorkplan();
+    view.loaded = true;
     if (!view.workplans.some((w) => w.id === view.selected)) {
       const current = view.workplans.find((w) => w.current);
       view.selected = current ? current.id : (view.workplans.length ? view.workplans[view.workplans.length - 1].id : null);
     }
-    view.status = view.selected ? await api.listTask(view.selected) : null;
-    if (view.mode === "review" && view.status && !view.planEditing) {
-      view.planText = (await api.showWorkplan(view.selected)).text;
+    if (!view.status) render();
+    const id = view.selected;
+    const status = id ? await api.listTask(id) : null;
+    const text = view.mode === "review" && status && !view.planEditing
+      ? (await api.showWorkplan(id)).text : null;
+    if (id === view.selected) {     // another may have been selected since
+      const shown = view.status && view.status.workplan === id;
+      view.status = status;
+      if (text !== null && !view.planEditing) view.planText = text;
+      if (!shown) render();
     }
   } catch (e) {
-    say(e.message, "error");
+    error = e.message;
+    if (view.status && view.status.workplan !== view.selected) view.status = null;
   }
   try {
     view.items = await api.listBacklog();
   } catch (e) {
-    view.items = [];
-    say(e.message, "error");
+    error = e.message;
   }
+  if (error) say(error, "error");
+  else if (view.readError && $("line").textContent === view.readError) say("");
+  view.readError = error;
   render();
+}
+
+// The notice in place of data not read yet.
+function unread() {
+  return '<p class="notice">' + (view.readError ? "Not loaded." : "Loading") + "</p>";
 }
 
 function task(id) {
@@ -189,7 +210,7 @@ function render() {
   for (const mode of ["review", "board", "backlog"]) {
     $("view-" + mode).setAttribute("aria-pressed", String(view.mode === mode));
   }
-  $("backlog-count").textContent = view.items.length || "";
+  $("backlog-count").textContent = (view.items && view.items.length) || "";
   $("review").hidden = view.mode !== "review";
   $("backlog").hidden = view.mode !== "backlog";
   $("board").hidden = view.mode !== "board";
@@ -248,6 +269,7 @@ function renderPlan() {
   $("plan").hidden = !s;
   if (!s) {
     $("board").innerHTML = !api.ready ? ""
+      : view.selected || !view.loaded ? unread()
       : api.capabilities.write ? '<p class="notice">No workplans yet. Choose New workplan to start one.</p>'
       : '<p class="notice">No workplans found.</p>';
     return;
@@ -318,6 +340,10 @@ function renderBoard() {
 function renderBacklog() {
   const cards = $("backlog-cards");
   cards.innerHTML = "";
+  if (!view.items) {
+    cards.innerHTML = unread();
+    return;
+  }
   const words = view.filter.toLowerCase();
   const shown = view.items.filter((i) => !words || itemWords(i).includes(words));
   if (!shown.length) {
@@ -437,7 +463,7 @@ async function renderPanel() {
   const panel = view.panel;
   const s = view.status;
   const t = panel.kind === "task" ? task(panel.task) : null;
-  if (panel.kind === "task" && !t) return closePanel();
+  if (!s || (panel.kind === "task" && !t)) return closePanel();
   $("panel").hidden = false;
   $("panel-title").textContent = t ? t.id.split("/")[1] : "WORKPLAN.md";
   $("panel-state").textContent = t ? t.state : s.workplan;

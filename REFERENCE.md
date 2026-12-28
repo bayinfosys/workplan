@@ -464,10 +464,12 @@ no token and no server: the workplans, the tasks in the states every
 clone sees (PROTOCOL.md section 7), the documents, the diffs of
 committed tasks and workplans, and the backlog. It is read-only, loads
 once, and shows no goals, effects or trailers, which need a clone.
-GitHub allows 60 API calls an hour from one address; files come from
-raw.githubusercontent.com, which the limit does not count, and replies
-named by a commit are kept for the browser session. A private
-repository is read by cloning it and running `wp serve`.
+GitHub allows 60 API calls an hour from one address, and limits files,
+which come from raw.githubusercontent.com, separately. At a limit the
+page says when it ends and sends that host nothing until then; the next
+use of the page after it reads again. Replies and files named by a
+commit are kept for the browser session. A private repository is read
+by cloning it and running `wp serve`.
 
 ## Card
 
