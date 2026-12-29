@@ -79,6 +79,12 @@ A demo repository and a script run one workplan from `wp new` to
 
 - the script and its repository under examples/
 - the test suite runs the script
+- the script takes the remote to push to and a step to stop at; stopped
+  before the merge, it pushes the open workplan's definition branch
+- a public demo repository written by the script: one workplan merged
+  and one in progress, its tasks complete, in refinement and
+  unspecified
+- README.md links the demo's board
 
 ## Animation
 
@@ -99,6 +105,23 @@ links work.
   cross-origin GETs
 - relative links in documents resolve to the host's file pages
 - read-only, with no tokens, as the GitHub provider
+
+## Board start
+
+The hosted page tells a visitor what to do next when it has no
+repository to read, or reads one with no workplans.
+
+- without `host`, on an address other than localhost or 127.0.0.1, a
+  start panel in place of the wp serve notice: a field for a public
+  repository as OWNER/NAME, the install command, and a link to the
+  demo's board once there is one
+- a repository without workplans/ says so, with `pipx install
+  workplan`, `wp init` and a link to GETTING_STARTED.md; one with
+  workplans/ and no workplans says that none is started
+- the GitHub provider tells the two apart from the tree it already
+  reads, with no further request
+- the notice stands in the Review, Board and Backlog views
+- REFERENCE.md's page section describes both
 
 ## Unwind
 
@@ -325,7 +348,8 @@ PROTOCOL.md defines issues: reports of problems, kept in the tree with
 their evidence and open until a resolution is written beside them.
 
 - the layout: workplans/issues/<id>/, holding ISSUE.md, RESOLVED.md
-  and evidence; `issues` a reserved name beside `templates`
+  and evidence; `issues` a reserved name beside `templates`, which
+  plans.workplans() leaves out
 - ISSUE.md: Reported, Reporter (a git URL and a commit) and Version
   lines, then Observed, Expected, Reproduce and Notes; its template;
   it is not edited once reported
@@ -341,6 +365,7 @@ their evidence and open until a resolution is written beside them.
   format, read by a command that takes a reply and written by a
   command that prints one
 - the protocol version is stated apart from the package version
+- the open issues reported before the layout existed go into the tree
 
 ## Issue commands
 
@@ -461,6 +486,7 @@ so the tasks and the diff can take the width.
 - the folds are kept per browser in localStorage, read and written in
   try/catch; they replace the Hide buttons of the rail and the diff
   column
+- with no fold kept, the rail starts folded below the 60rem breakpoint
 - the plan column scrolls on its own, as the tasks and diff columns
   do
 - below the 60rem breakpoint the columns stack, as now
